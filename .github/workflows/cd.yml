@@ -6,7 +6,7 @@ on:
     types:
       - completed
     branches:
-      - main  # ✅ Runs only when CI succeeds on the main branch
+      - dev  # ✅ Runs only when CI succeeds on the main branch
 
 jobs:
   deploy:
