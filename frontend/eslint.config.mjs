@@ -9,6 +9,14 @@ const compat = new FlatCompat({
   baseDirectory: __dirname,
 });
 
-const eslintConfig = [...compat.extends("next/core-web-vitals")];
-
-export default eslintConfig;
+export default [
+  ...compat.extends("next/core-web-vitals"),
+  {
+    rules: {
+      "react/no-unescaped-entities": "error",
+      "@next/next/no-html-link-for-pages": "error",
+      "react/jsx-no-undef": "error",
+      "react-hooks/exhaustive-deps": "warn",
+    },
+  },
+];
