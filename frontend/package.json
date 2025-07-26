@@ -6,7 +6,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "test:components": "echo 'No component tests yet' && exit 0",
+    "test:dashboard": "echo 'No dashboard tests yet' && exit 0",
+    "test:pages": "echo 'No pages tests yet' && exit 0",
+    "test:api": "echo 'No API tests yet' && exit 0",
+    "test:performance": "echo 'No performance tests yet' && exit 0"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
