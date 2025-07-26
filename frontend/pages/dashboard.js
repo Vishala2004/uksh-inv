@@ -40,7 +40,7 @@ import {
 
 import { Bar, Line, Doughnut } from 'react-chartjs-2';
 import Footer from "@/components/Footer";
-import { DashboardSkeleton, CardSkeleton, TableSkeleton, FormSkeleton, ChartSkeleton } from "@/components/skeleton";
+import { DashboardSkeleton, CardSkeleton, TableSkeleton, FormSkeleton, ChartSkeleton,ProjectCardSkeleton,EmployeeTableSkeleton,AnalyticsSkeleton } from "@/components/skeleton";
 
 ChartJS.register(
   CategoryScale,
