@@ -24,8 +24,14 @@ jobs:
       - name: 🔧 Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: 🔑 Setup SSH Key for Raspberry Pi
+      - name: 🔑 Check and Setup SSH Key for Raspberry Pi
         run: |
+          if [ -z "${{ secrets.DEV_PI_KEY }}" ]; then
+            echo "❌ DEV_PI_KEY is empty!"
+            exit 1
+          else
+            echo "✅ DEV_PI_KEY exists"
+          fi
           mkdir -p ~/.ssh
           echo "${{ secrets.DEV_PI_KEY }}" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
