@@ -1,4 +1,4 @@
-name: 🚀 CD Pipeline
+name: 🚀 CD Pipeline (Debug Mode)
 
 on:
   workflow_run:
@@ -9,78 +9,39 @@ on:
       - dev
 
 jobs:
-  deploy:
-    name: 🚀 Deploy
+  deploy-debug:
+    name: 🚀 Debug CD Deploy
     runs-on: ubuntu-latest
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
 
     steps:
-      - name: ✅ CD Trigger Test
+      - name: ✅ CD Trigger Confirm
         run: echo "CD triggered via workflow_run on dev branch!"
 
-      - name: 📥 Checkout code
+      - name: 📥 Checkout Code
         uses: actions/checkout@v4
 
-      - name: 🔧 Setup Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      # ---------- DEBUG STEP ----------
-      - name: 🔑 Debug SSH Key Length
+      # -------- DEBUG SECRET SIZES --------
+      - name: 🔑 Debug Secrets Length
         run: |
-          echo "Checking secret key length..."
-          echo "${{ secrets.DEV_PI_KEY }}" | wc -c
+          echo "Checking lengths of secrets..."
+          echo "DEV_PI_USER length: $(echo '${{ secrets.DEV_PI_USER }}' | wc -c)"
+          echo "DEV_PI_HOST length: $(echo '${{ secrets.DEV_PI_HOST }}' | wc -c)"
+          echo "DEV_PI_KEY length: $(echo '${{ secrets.DEV_PI_KEY }}' | wc -c)"
+          echo "DOCKERHUB_USERNAME length: $(echo '${{ secrets.DOCKERHUB_USERNAME }}' | wc -c)"
+          echo "DOCKERHUB_TOKEN length: $(echo '${{ secrets.DOCKERHUB_TOKEN }}' | wc -c)"
 
-      # ---------- SETUP SSH ----------
-      - name: 🔑 Setup SSH Key for Raspberry Pi
+      # -------- SSH KEY SETUP --------
+      - name: 🔑 Setup SSH Key
         run: |
           mkdir -p ~/.ssh
           echo "${{ secrets.DEV_PI_KEY }}" | tr -d '\r' > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -H ${{ secrets.DEV_PI_HOST }} >> ~/.ssh/known_hosts
+          echo "SSH key setup completed."
 
-      - name: 🔍 Test SSH Connection
-        run: ssh -o StrictHostKeyChecking=no -p 2225 ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }} "echo 'Connected successfully!'"
-
-      - name: 🔐 Login to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: 🏗 Build Multi-Architecture Images
+      # -------- TEST SSH CONNECTION --------
+      - name: 🔍 Test SSH Connection (Dry Run)
         run: |
-          docker buildx build --platform linux/amd64,linux/arm64 \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.sha }} \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:latest \
-            --push .
-          docker buildx build --platform linux/amd64,linux/arm64 \
-            -f Dockerfile.mysql \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.sha }} \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:latest \
-            --push .
-
-      - name: 🚀 Deploy to Raspberry Pi
-        run: |
-          cat > deploy.sh << 'EOF'
-          #!/bin/bash
-          docker-compose down || true
-          docker image prune -f
-          docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.sha }}
-          docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.sha }}
-          sed -i 's|image: .*ukshati-frontend.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.sha }}|g' docker-compose.yml
-          sed -i 's|image: .*ukshati-database.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.sha }}|g' docker-compose.yml
-          docker-compose up -d
-          sleep 30
-          docker-compose ps
-          EOF
-
-          scp -o StrictHostKeyChecking=no -P 2225 deploy.sh ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }}:/home/${{ secrets.DEV_PI_USER }}/
-          ssh -o StrictHostKeyChecking=no -p 2225 ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }} "cd /home/${{ secrets.DEV_PI_USER }}/ukshati && chmod +x deploy.sh && ./deploy.sh"
-
-      - name: 📢 Notify Success
-        if: success()
-        run: echo "🎉 Deployment completed successfully!"
-
-      - name: 📢 Notify Failure
-        if: failure()
-        run: echo "❌ Deployment failed!"
+          echo "Testing SSH connection..."
+          ssh -o StrictHostKeyChecking=no -p 2225 ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }} "echo 'Connected successfully to Pi!'"
