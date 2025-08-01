@@ -1,20 +1,25 @@
 name: 🚀 CD Pipeline
 
 on:
+  # Trigger CD when CI finishes (regardless of how it's triggered)
   workflow_run:
-    workflows: ["🔄 CI Pipeline"]
+    workflows: ["🔄 CI Pipeline"]  # Must match CI 'name:' exactly
     types:
       - completed
-    branches:
-      - dev  # ✅ Deploy only when CI succeeds on dev
 
+# Deploy job
 jobs:
   deploy:
     name: 🚀 Deploy
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: >
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'dev'
 
     steps:
+      - name: ✅ CD Trigger Test
+        run: echo "CD triggered via workflow_run on dev branch!"
+
       - name: 📥 Checkout code
         uses: actions/checkout@v4
 
@@ -37,7 +42,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: 🏗️ Build Multi-Architecture Images
+      - name: 🏗 Build Multi-Architecture Images
         run: |
           echo "🐳 Building multi-arch frontend image (x86_64 + ARM64)..."
           docker buildx build --platform linux/amd64,linux/arm64 \
@@ -68,8 +73,8 @@ jobs:
           docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.sha }}
 
           echo "🔄 Updating docker-compose.yml with new image tags..."
-          sed -i 's|image: .*ukshati-frontend.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.sha }}|g' docker-compose.yml
-          sed -i 's|image: .*ukshati-database.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.sha }}|g' docker-compose.yml
+          sed -i 's|image: .ukshati-frontend.|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.sha }}|g' docker-compose.yml
+          sed -i 's|image: .ukshati-database.|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.sha }}|g' docker-compose.yml
 
           echo "🚀 Starting updated containers..."
           docker-compose up -d
