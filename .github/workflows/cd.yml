@@ -1,22 +1,28 @@
 name: 🚀 CD Pipeline
 
 on:
-  workflow_dispatch:
-    inputs:
-      sha:
-        description: 'The commit SHA to deploy'
-        required: true
-        type: string
+  workflow_run:
+    # This must match the name of the CI workflow
+    workflows: ["🔄 CI Pipeline"]
+    types:
+      - completed
+    # The CD pipeline will only be triggered if the CI workflow ran on this branch.
+    branches:
+      - dev
 
 jobs:
   deploy:
     name: 🚀 Deploy
     runs-on: ubuntu-latest
+    # This is the key condition: only run the job if the CI workflow succeeded.
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+
     steps:
       - name: 📥 Checkout code
         uses: actions/checkout@v4
+        # We need to explicitly check out the correct commit from the workflow run event
         with:
-          ref: ${{ github.event.inputs.sha }}
+          ref: ${{ github.event.workflow_run.head_sha }}
 
       - name: 🔧 Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -38,14 +44,14 @@ jobs:
         run: |
           echo "🐳 Building multi-arch frontend image (x86_64 + ARM64)..."
           docker buildx build --platform linux/amd64,linux/arm64 \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.event.inputs.sha }} \
+            -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.event.workflow_run.head_sha }} \
             -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:latest \
             --push .
 
           echo "🐳 Building multi-arch MySQL image (x86_64 + ARM64)..."
           docker buildx build --platform linux/amd64,linux/arm64 \
             -f Dockerfile.mysql \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.event.inputs.sha }} \
+            -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.event.workflow_run.head_sha }} \
             -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:latest \
             --push .
 
@@ -53,11 +59,9 @@ jobs:
         run: |
           echo "🍓 Deploying to Raspberry Pi..."
           
+          # Create deployment script
           cat > deploy.sh << 'EOF'
           #!/bin/bash
-          
-          # Navigate to the correct directory on the Pi
-          cd /home/${{ secrets.PI_USER }}/ukshati
           
           echo "🔄 Stopping existing containers..."
           docker-compose down || true
@@ -66,12 +70,12 @@ jobs:
           docker image prune -f
 
           echo "📥 Pulling latest images..."
-          docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.event.inputs.sha }}
-          docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.event.inputs.sha }}
+          docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.event.workflow_run.head_sha }}
+          docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.event.workflow_run.head_sha }}
 
           echo "🔄 Updating docker-compose.yml with new image tags..."
-          sed -i 's|image: .*ukshati-frontend.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.event.inputs.sha }}|g' docker-compose.yml
-          sed -i 's|image: .*ukshati-database.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.event.inputs.sha }}|g' docker-compose.yml
+          sed -i 's|image: .*ukshati-frontend.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.event.workflow_run.head_sha }}|g' docker-compose.yml
+          sed -i 's|image: .*ukshati-database.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.event.workflow_run.head_sha }}|g' docker-compose.yml
 
           echo "🚀 Starting updated containers..."
           docker-compose up -d
@@ -87,7 +91,7 @@ jobs:
           
           # Copy and execute deployment script on Raspberry Pi
           scp -o StrictHostKeyChecking=no deploy.sh ${{ secrets.PI_USER }}@${{ secrets.PI_HOST }}:/home/${{ secrets.PI_USER }}/
-          ssh -o StrictHostKeyChecking=no ${{ secrets.PI_USER }}@${{ secrets.PI_HOST }} "chmod +x /home/${{ secrets.PI_USER }}/deploy.sh && /home/${{ secrets.PI_USER }}/deploy.sh"
+          ssh -o StrictHostKeyChecking=no ${{ secrets.PI_USER }}@${{ secrets.PI_HOST }} "cd /home/${{ secrets.PI_USER }}/ukshati && chmod +x deploy.sh && ./deploy.sh"
 
       - name: 📢 Notify Success
         if: success()
