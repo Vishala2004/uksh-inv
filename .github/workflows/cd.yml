@@ -33,7 +33,7 @@ jobs:
             echo "✅ DEV_PI_KEY exists"
           fi
           mkdir -p ~/.ssh
-          echo "${{ secrets.DEV_PI_KEY }}" > ~/.ssh/id_rsa
+          echo "${{ secrets.DEV_PI_KEY }}" | tr -d '\r' > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
           ssh-keyscan -H ${{ secrets.DEV_PI_HOST }} >> ~/.ssh/known_hosts
 
