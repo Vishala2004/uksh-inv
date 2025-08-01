@@ -131,8 +131,8 @@ const EmployeeModal = ({ isOpen, onClose, onSubmit, formData, setFormData, loadi
               className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-md text-white"
               required
             >
-              <option value="">Select here</option>
-              <option value="admin">Admin</option>
+              <option value="">Select here for employees</option>
+              <option value="admin">Admin select</option>
               <option value="employee">Employee</option>
             </select>
           </div>
