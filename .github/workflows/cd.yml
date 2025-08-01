@@ -6,7 +6,7 @@ on:
     types:
       - completed
     branches:
-      - main   # Trigger only when CI runs on main branch
+      - dev   # Trigger only when CI runs on dev branch
 
 jobs:
   deploy:
@@ -16,7 +16,7 @@ jobs:
 
     steps:
       - name: ✅ CD Trigger Test
-        run: echo "CD triggered via workflow_run on main branch!"
+        run: echo "CD triggered via workflow_run on dev branch!"
 
       - name: 📥 Checkout code
         uses: actions/checkout@v4
