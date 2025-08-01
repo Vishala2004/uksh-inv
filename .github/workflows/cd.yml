@@ -6,6 +6,8 @@ on:
     workflows: ["🔄 CI Pipeline"]  # Must match CI 'name:' exactly
     types:
       - completed
+    branches:
+      - dev
 
 # Deploy job
 jobs:
