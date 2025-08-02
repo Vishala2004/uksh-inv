@@ -2,105 +2,63 @@ name: 🚀 CD Pipeline
 
 on:
   workflow_run:
-    workflows: ["🔄 CI Pipeline"]  # Must exactly match your CI workflow name
+    workflows: ["🔄 CI Pipeline"]  # Make sure this matches your CI workflow name exactly
     types:
       - completed
     branches:
-      - dev  # Trigger only when CI runs on dev branch
+      - dev   # Trigger only when CI completes on dev branch
 
 jobs:
   deploy:
-    name: 🚀 Deploy
+    name: 🚀 Deploy (Direct Repo Pull)
     runs-on: ubuntu-latest
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
 
     steps:
-      - name: ✅ CD Trigger Test
-        run: echo "CD triggered via workflow_run on dev branch!"
-
-      - name: 📥 Checkout code
-        uses: actions/checkout@v4
-
-      - name: 🔧 Setup Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      # --- DEBUG KEY LENGTH ---
-      - name: 🔑 Debug private key length
-        run: |
-          echo "Checking DEV_PI_KEY size..."
-          echo "${{ secrets.DEV_PI_KEY }}" | wc -c
-
-      # --- SETUP SSH KEY ---
       - name: 🔑 Setup SSH Key for Raspberry Pi
         run: |
+          # Use DEV_PI_PORT if set, else 22
+          PI_PORT="${{ secrets.DEV_PI_PORT }}"
+          : ${PI_PORT:=22}
+          echo "🌐 Using SSH port: $PI_PORT"
           if [ -z "${{ secrets.DEV_PI_KEY }}" ]; then
             echo "❌ DEV_PI_KEY is empty!"
             exit 1
           fi
-          echo "✅ DEV_PI_KEY exists"
           mkdir -p ~/.ssh
-          # Use printf to preserve multiline formatting exactly
           printf "%s\n" "${{ secrets.DEV_PI_KEY }}" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
-          # Add Pi host with correct port to known_hosts to avoid SSH prompt
-          ssh-keyscan -p 2225 -H ${{ secrets.DEV_PI_HOST }} >> ~/.ssh/known_hosts
+          ssh-keyscan -p $PI_PORT -H ${{ secrets.DEV_PI_HOST }} >> ~/.ssh/known_hosts
 
-      # --- TEST SSH CONNECTION ---
       - name: 🔍 Test SSH Connection
-        run: ssh -vvv -o StrictHostKeyChecking=no -p 2225 ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }} "echo 'Connected successfully!'"
-
-      - name: 🔐 Login to Docker Hub
-        uses: docker/login-action@v3
-        with:
-          username: ${{ secrets.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
-
-      - name: 🏗 Build Multi-Architecture Images
         run: |
-          echo "🐳 Building multi-arch frontend image (x86_64 + ARM64)..."
-          docker buildx build --platform linux/amd64,linux/arm64 \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.sha }} \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:latest \
-            --push .
-          echo "🐳 Building multi-arch MySQL image (x86_64 + ARM64)..."
-          docker buildx build --platform linux/amd64,linux/arm64 \
-            -f Dockerfile.mysql \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.sha }} \
-            -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:latest \
-            --push .
+          PI_PORT="${{ secrets.DEV_PI_PORT }}"
+          : ${PI_PORT:=22}
+          ssh -vvv -o StrictHostKeyChecking=no -p $PI_PORT ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }} "echo Connected successfully!"
 
-      - name: 🚀 Deploy to Raspberry Pi
+      - name: 🚀 Remote Deploy via SSH
         run: |
-          echo "🍓 Deploying to Raspberry Pi..."
+          PI_PORT="${{ secrets.DEV_PI_PORT }}"
+          : ${PI_PORT:=22}
+          ssh -o StrictHostKeyChecking=no -p $PI_PORT ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }} bash -s <<'ENDSSH'
+            set -euxo pipefail
+            cd /home/${USER:-${HOME##*/}}/ukshati || cd ~/ukshati || { echo "Project dir not found!"; exit 1; }
 
-          # Create deployment script on the runner
-          cat > deploy.sh << 'EOF'
-          #!/bin/bash
-          set -euxo pipefail
+            echo "➡️ Pulling latest code from dev branch..."
+            git fetch origin dev
+            git reset --hard origin/dev
 
-          echo "🔄 Stopping existing containers..."
-          docker-compose down || true
-          docker image prune -f
-          docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.sha }}
-          docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.sha }}
-          sed -i 's|image: .ukshati-frontend.|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.sha }}|g' docker-compose.yml
-          sed -i 's|image: .ukshati-database.|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.sha }}|g' docker-compose.yml
-          docker-compose up -d
+            echo "🐳 Building and (re)starting containers with docker-compose..."
+            docker-compose up -d --build
 
-          echo "⏳ Waiting 30 seconds for services to stabilize..."
-          sleep 30
+            echo "⏳ Waiting for services to be ready..."
+            sleep 20
 
-          echo "🟢 Service status:"
-          docker-compose ps
+            echo "🟢 Service status:"
+            docker-compose ps
 
-          echo "✅ Deployment completed!"
-          EOF
-
-          # Copy deploy script to Raspberry Pi
-          scp -o StrictHostKeyChecking=no -P 2225 deploy.sh ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }}:/home/${{ secrets.DEV_PI_USER }}/deploy.sh
-
-          # Run deploy script remotely on the Pi
-          ssh -o StrictHostKeyChecking=no -p 2225 ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }} "bash /home/${{ secrets.DEV_PI_USER }}/deploy.sh"
+            echo "✅ Deployment complete."
+          ENDSSH
 
       - name: 📢 Notify Success
         if: success()
