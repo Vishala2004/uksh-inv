@@ -1,58 +1,121 @@
-name: 🚀 CD Pipeline (HARD-CODED, TEST ONLY)
+name: 🚀 CD Pipeline
 
 on:
-  workflow_dispatch:
+  workflow_run:
+    workflows: ["CI Pipeline"]  # Must exactly match your CI workflow name
+    types:
+      - completed
+    branches:
+      - dev  # Trigger only when CI runs on dev branch
 
 jobs:
   deploy:
-    name: 🚀 Deploy (Direct Repo Pull)
+    name: Deploy
     runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
 
     steps:
-      - name: 🔑 Write SSH Private Key (TEST ONLY!)
+      - name: CD Trigger Test
+        run: echo "CD triggered via workflow_run on dev branch!"
+
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # --- DEBUG KEY LENGTH ---
+      - name: Debug private key length
         run: |
+          echo "Checking DEV_PI_KEY size..."
+          echo "${{ secrets.DEV_PI_KEY }}" | wc -c
+
+      # --- SETUP SSH KEY ---
+      - name: Setup SSH Key for Raspberry Pi
+        run: |
+          if [ -z "${{ secrets.DEV_PI_KEY }}" ]; then
+            echo "❌ DEV_PI_KEY is empty!"
+            exit 1
+          else
+            echo "✅ DEV_PI_KEY exists"
+          fi
           mkdir -p ~/.ssh
-          cat > ~/.ssh/id_rsa <<'EOKEY'
------BEGIN OPENSSH PRIVATE KEY-----
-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
------END OPENSSH PRIVATE KEY-----
-EOKEY
+          # Use printf to preserve multiline formatting exactly
+          printf "%s\n" "${{ secrets.DEV_PI_KEY }}" > ~/.ssh/id_rsa
           chmod 600 ~/.ssh/id_rsa
+          # Add Pi host with correct port to known_hosts to avoid SSH prompt
+          ssh-keyscan -p 2225 -H ${{ secrets.DEV_PI_HOST }} >> ~/.ssh/known_hosts
 
-      - name: 🔒 Add Pi to known_hosts
+      # --- TEST SSH CONNECTION ---
+      - name: Test SSH Connection
+        run: ssh -vvv -o StrictHostKeyChecking=no -p 2225 ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }} "echo 'Connected successfully!'"
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build Multi-Architecture Images
         run: |
-          ssh-keyscan -p 2225 -H 122.167.173.81 >> ~/.ssh/known_hosts
+          echo "Building multi-arch frontend image (x86_64 + ARM64)..."
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.sha }} \
+            -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:latest \
+            --push .
 
-      - name: 🔍 Test SSH Connection
+          echo " Building multi-arch MySQL image (x86_64 + ARM64)..."
+          docker buildx build --platform linux/amd64,linux/arm64 \
+            -f Dockerfile.mysql \
+            -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.sha }} \
+            -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:latest \
+            --push .
+
+      - name: Deploy to Raspberry Pi
         run: |
-          ssh -vvv -o StrictHostKeyChecking=no -p 2225 pi@122.167.173.81 "echo Connected successfully!"
+          echo " Deploying to Raspberry Pi..."
 
-      - name: 🚀 Remote Deploy via SSH
-        run: |
-          ssh -o StrictHostKeyChecking=no -p 2225 pi@122.167.173.81 bash -s <<'ENDSSH'
-            set -euxo pipefail
-            cd /home/pi/ukshati || cd ~/ukshati || { echo "Project dir not found!"; exit 1; }
+          # Create deployment script on the runner
+          cat > deploy.sh << 'EOF'
+          #!/bin/bash
+          set -euxo pipefail
 
-            echo "➡️ Pulling latest code from dev branch..."
-            git fetch origin dev
-            git reset --hard origin/dev
+          echo " Stopping existing containers..."
+          docker-compose down || true
 
-            echo "🐳 Building and (re)starting containers with docker-compose..."
-            docker-compose up -d --build
+          echo " Cleaning up old images..."
+          docker image prune -f
 
-            echo "⏳ Waiting for services to be ready..."
-            sleep 20
+          echo " Pulling latest images..."
+          docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.sha }}
+          docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.sha }}
 
-            echo "🟢 Service status:"
-            docker-compose ps
+          echo "Updating docker-compose.yml with new image tags..."
+          sed -i 's|image: .*ukshati-frontend.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.sha }}|g' docker-compose.yml
+          sed -i 's|image: .*ukshati-database.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.sha }}|g' docker-compose.yml
 
-            echo "✅ Deployment complete."
-          ENDSSH
+          echo " Starting updated containers..."
+          docker-compose up -d
 
-      - name: 📢 Notify Success
+          echo " Waiting 30 seconds for services to stabilize..."
+          sleep 30
+
+          echo " Service status:"
+          docker-compose ps
+
+          echo "✅ Deployment completed!"
+          EOF
+
+          # Copy deploy script to Raspberry Pi
+          scp -o StrictHostKeyChecking=no -P 2225 deploy.sh ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }}:/home/${{ secrets.DEV_PI_USER }}/deploy.sh
+
+          # Run deploy script remotely on the Pi
+          ssh -o StrictHostKeyChecking=no -p 2225 ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }} "bash /home/${{ secrets.DEV_PI_USER }}/deploy.sh"
+
+      - name:  Notify Success
         if: success()
         run: echo "🎉 Deployment completed successfully!"
 
-      - name: 📢 Notify Failure
+      - name:  Notify Failure
         if: failure()
         run: echo "❌ Deployment failed!"
