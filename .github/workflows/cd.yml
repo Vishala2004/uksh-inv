@@ -36,9 +36,8 @@ jobs:
           if [ -z "${{ secrets.DEV_PI_KEY }}" ]; then
             echo "❌ DEV_PI_KEY is empty!"
             exit 1
-          else
-            echo "✅ DEV_PI_KEY exists"
           fi
+          echo "✅ DEV_PI_KEY exists"
           mkdir -p ~/.ssh
           # Use printf to preserve multiline formatting exactly
           printf "%s\n" "${{ secrets.DEV_PI_KEY }}" > ~/.ssh/id_rsa
@@ -63,7 +62,6 @@ jobs:
             -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.sha }} \
             -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:latest \
             --push .
-
           echo "🐳 Building multi-arch MySQL image (x86_64 + ARM64)..."
           docker buildx build --platform linux/amd64,linux/arm64 \
             -f Dockerfile.mysql \
@@ -82,19 +80,11 @@ jobs:
 
           echo "🔄 Stopping existing containers..."
           docker-compose down || true
-
-          echo "🧹 Cleaning up old images..."
           docker image prune -f
-
-          echo "📥 Pulling latest images..."
           docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.sha }}
           docker pull ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.sha }}
-
-          echo "🔄 Updating docker-compose.yml with new image tags..."
-          sed -i 's|image: .*ukshati-frontend.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.sha }}|g' docker-compose.yml
-          sed -i 's|image: .*ukshati-database.*|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.sha }}|g' docker-compose.yml
-
-          echo "🚀 Starting updated containers..."
+          sed -i 's|image: .ukshati-frontend.|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-frontend:${{ github.sha }}|g' docker-compose.yml
+          sed -i 's|image: .ukshati-database.|image: ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:${{ github.sha }}|g' docker-compose.yml
           docker-compose up -d
 
           echo "⏳ Waiting 30 seconds for services to stabilize..."
