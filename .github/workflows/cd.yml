@@ -1,48 +1,37 @@
-name: 🚀 CD Pipeline
+name: 🚀 CD Pipeline (HARD-CODED, TEST ONLY)
 
 on:
-  workflow_run:
-    workflows: ["🔄 CI Pipeline"]  # Make sure this matches your CI workflow name exactly
-    types:
-      - completed
-    branches:
-      - dev   # Trigger only when CI completes on dev branch
+  workflow_dispatch:
 
 jobs:
   deploy:
     name: 🚀 Deploy (Direct Repo Pull)
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
 
     steps:
-      - name: 🔑 Setup SSH Key for Raspberry Pi
+      - name: 🔑 Write SSH Private Key (TEST ONLY!)
         run: |
-          # Use DEV_PI_PORT if set, else 22
-          PI_PORT="${{ secrets.DEV_PI_PORT }}"
-          : ${PI_PORT:=22}
-          echo "🌐 Using SSH port: $PI_PORT"
-          if [ -z "${{ secrets.DEV_PI_KEY }}" ]; then
-            echo "❌ DEV_PI_KEY is empty!"
-            exit 1
-          fi
           mkdir -p ~/.ssh
-          printf "%s\n" "${{ secrets.DEV_PI_KEY }}" > ~/.ssh/id_rsa
+          cat > ~/.ssh/id_rsa <<'EOKEY'
+-----BEGIN OPENSSH PRIVATE KEY-----
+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
+-----END OPENSSH PRIVATE KEY-----
+EOKEY
           chmod 600 ~/.ssh/id_rsa
-          ssh-keyscan -p $PI_PORT -H ${{ secrets.DEV_PI_HOST }} >> ~/.ssh/known_hosts
+
+      - name: 🔒 Add Pi to known_hosts
+        run: |
+          ssh-keyscan -p 2225 -H 122.167.173.81 >> ~/.ssh/known_hosts
 
       - name: 🔍 Test SSH Connection
         run: |
-          PI_PORT="${{ secrets.DEV_PI_PORT }}"
-          : ${PI_PORT:=22}
-          ssh -vvv -o StrictHostKeyChecking=no -p $PI_PORT ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }} "echo Connected successfully!"
+          ssh -vvv -o StrictHostKeyChecking=no -p 2225 pi@122.167.173.81 "echo Connected successfully!"
 
       - name: 🚀 Remote Deploy via SSH
         run: |
-          PI_PORT="${{ secrets.DEV_PI_PORT }}"
-          : ${PI_PORT:=22}
-          ssh -o StrictHostKeyChecking=no -p $PI_PORT ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }} bash -s <<'ENDSSH'
+          ssh -o StrictHostKeyChecking=no -p 2225 pi@122.167.173.81 bash -s <<'ENDSSH'
             set -euxo pipefail
-            cd /home/${USER:-${HOME##*/}}/ukshati || cd ~/ukshati || { echo "Project dir not found!"; exit 1; }
+            cd /home/pi/ukshati || cd ~/ukshati || { echo "Project dir not found!"; exit 1; }
 
             echo "➡️ Pulling latest code from dev branch..."
             git fetch origin dev
