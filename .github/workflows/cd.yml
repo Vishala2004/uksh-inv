@@ -1,4 +1,4 @@
-name: 🚀 CD Pipeline
+name: 🚀 CD Pipeline (HARD-CODED, TEST ONLY)
 
 on:
   workflow_run:
@@ -12,7 +12,6 @@ jobs:
   deploy:
     name: 🚀 Deploy
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
 
     steps:
       - name: ✅ CD Trigger Test
