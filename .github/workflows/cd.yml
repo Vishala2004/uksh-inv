@@ -76,6 +76,7 @@ jobs:
             -t ${{ secrets.DOCKERHUB_USERNAME }}/ukshati-database:latest \
             --push .
 
+        #fix the indentation for the next step
       - name: Deploy to Raspberry Pi
         run: |
           echo " Deploying to Raspberry Pi..."
