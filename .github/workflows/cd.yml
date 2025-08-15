@@ -1,4 +1,4 @@
-name: 🚀 CD Pipeline (HARD-CODED, TEST ONLY)
+name: 🚀 CD Pipeline
 
 on:
   workflow_run:
