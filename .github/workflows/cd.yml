@@ -113,7 +113,7 @@ jobs:
 
           # Copy deploy script to Pi
           scp -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no -P 2225 deploy.sh \
-            ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }}:/home/${{ secrets.DEV_PI_USER }}/
+            ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }}:/home/${{ secrets.DEV_PI_USER }}/Ukshati.2.0
 
           # Run deploy script remotely
           ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no -p 2225 \
