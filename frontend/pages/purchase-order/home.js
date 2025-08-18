@@ -199,7 +199,7 @@ export default function PurchaseDashboard() {
 
       {/* Main Content */}
       <div className="flex flex-col items-center justify-center flex-grow p-6 py-20">
-        <h1 className="text-4xl font-bold mb-16 mt-8 text-center">Purchase Order Management</h1>
+        <h1 className="text-4xl font-bold mb-16 mt-8 text-center">Purchase Order</h1>
 
         {/* Quick Search */}
         {/* <div className="w-full max-w-md mb-12">
