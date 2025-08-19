@@ -85,6 +85,10 @@ jobs:
           #!/bin/bash
           set -euxo pipefail
 
+          echo "🔄 Updating codebase from GitHub..."
+          git checkout dev
+          git pull origin dev
+
           echo "🔄 Stopping existing containers..."
           docker compose down || true
 
