@@ -1,21 +1,17 @@
+version: "3.9"
+
 services:
   nextjs:
-    build: .
+    image: yourdockerhubuser/ukshati-frontend:latest
+    container_name: ukshati-frontend
     ports:
       - "3000:3000"
-    env_file:
-      - .env
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
     environment:
-      - NODE_ENV=development
+      - NODE_ENV=production
       - DB_HOST=db
       - DB_USER=company
       - DB_PASSWORD=Ukshati@123
       - DB_NAME=company_db
-      - CHOKIDAR_USEPOLLING=true
-      - WATCHPACK_POLLING=true
     depends_on:
       db:
         condition: service_healthy
@@ -23,10 +19,8 @@ services:
       - app-network
 
   db:
-    build:
-      context: .
-      dockerfile: Dockerfile.mysql
-    image: custom-mysql:8.0
+    image: yourdockerhubuser/ukshati-database:latest
+    container_name: ukshati-database
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: root
@@ -50,7 +44,6 @@ services:
 volumes:
   mysql-data:
   backups:
-
 
 networks:
   app-network:
