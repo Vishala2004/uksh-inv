@@ -68,12 +68,6 @@ jobs:
             -t ${{ secrets.DOCKER_USERNAME }}/ukshati-database:latest \
             --push .
 
-      - name: 📂 Sync repository to Raspberry Pi
-        run: |
-          echo "📂 Syncing repository to Raspberry Pi..."
-          rsync -avz --delete -e "ssh -i ~/.ssh/id_rsa -p 2225 -o StrictHostKeyChecking=no" \
-            ./ ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }}:/home/${{ secrets.DEV_PI_USER }}/ukshati/Ukshati-2.0
-
       - name: 🚀 Deploy to Raspberry Pi
         run: |
           echo "🍓 Deploying to Raspberry Pi..."
@@ -107,6 +101,10 @@ jobs:
 
           echo "✅ Deployment completed!"
           EOF
+
+          # Copy deploy script to Pi
+          scp -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no -P 2225 deploy.sh \
+            ${{ secrets.DEV_PI_USER }}@${{ secrets.DEV_PI_HOST }}:/home/${{ secrets.DEV_PI_USER }}/ukshati/Ukshati-2.0
 
           # Run deploy script remotely
           ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no -p 2225 \
