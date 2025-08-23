@@ -11,11 +11,11 @@ services:
     env_file:
       - .env
     environment:
-      - NODE_ENV=production
-      - DB_HOST=db
-      - DB_USER=company
-      - DB_PASSWORD=Ukshati@123
-      - DB_NAME=company_db
+      NODE_ENV: production
+      DB_HOST: db
+      DB_USER: company
+      DB_PASSWORD: Ukshati@123
+      DB_NAME: company_db
     depends_on:
       db:
         condition: service_healthy
@@ -23,10 +23,7 @@ services:
       - app-network
 
   db:
-    build:
-      context: .
-      dockerfile: Dockerfile.mysql
-    image: ukshati-mysql:8.0
+    image: mysql:8.0   # using official MySQL image
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: root
@@ -36,20 +33,19 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
       - ./db:/docker-entrypoint-initdb.d
-      - ./backup.sh:/backup.sh
-      - ./restore.sh:/restore.sh
       - ./backups:/backups
+      - ./backup.sh:/docker-entrypoint-initdb.d/backup.sh:ro
+      - ./restore.sh:/docker-entrypoint-initdb.d/restore.sh:ro
     networks:
       - app-network
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -u company --password=$$MYSQL_PASSWORD"]
+      test: ["CMD-SHELL", "mysqladmin ping -u$MYSQL_USER -p$MYSQL_PASSWORD"]
       interval: 5s
       timeout: 10s
       retries: 10
 
 volumes:
   mysql-data:
-  backups:
 
 networks:
   app-network:
