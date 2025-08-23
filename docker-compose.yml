@@ -5,7 +5,7 @@ services:
     build:
       context: ./frontend   # build from frontend folder
       dockerfile: Dockerfile
-    image: ukshati-nextjs:latest   # tag image explicitly
+    image: ukshati-nextjs  # tag image explicitly
     ports:
       - "3000:3000"
     env_file:
