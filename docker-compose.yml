@@ -2,10 +2,7 @@ version: "3.9"
 
 services:
   nextjs:
-    build:
-      context: ./frontend   # build from frontend folder
-      dockerfile: Dockerfile
-    image: ukshati-nextjs  # tag image explicitly
+    build: .
     ports:
       - "3000:3000"
     env_file:
@@ -31,7 +28,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.mysql
-    image: ukshati-mysql:8.0   # tag mysql image explicitly
+    image: custom-mysql:8.0   # tag mysql image explicitly
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: root
