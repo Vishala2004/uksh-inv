@@ -1,6 +1,11 @@
+version: "3.9"
+
 services:
   nextjs:
-    build: .
+    build:
+      context: ./frontend   # build from frontend folder
+      dockerfile: Dockerfile
+    image: ukshati-nextjs:latest   # tag image explicitly
     ports:
       - "3000:3000"
     env_file:
@@ -26,7 +31,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.mysql
-    image: custom-mysql:8.0
+    image: ukshati-mysql:8.0   # tag mysql image explicitly
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: root
@@ -42,7 +47,7 @@ services:
     networks:
       - app-network
     healthcheck:
-      test: [ "CMD-SHELL", "mysqladmin ping -u company --password=$$MYSQL_PASSWORD" ]
+      test: ["CMD-SHELL", "mysqladmin ping -u company --password=$$MYSQL_PASSWORD"]
       interval: 5s
       timeout: 10s
       retries: 10
@@ -50,7 +55,6 @@ services:
 volumes:
   mysql-data:
   backups:
-
 
 networks:
   app-network:
