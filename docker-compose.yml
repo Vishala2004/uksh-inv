@@ -10,17 +10,12 @@ services:
       - "3000:3000"
     env_file:
       - .env
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
     environment:
-      - NODE_ENV=development
+      - NODE_ENV=production
       - DB_HOST=db
       - DB_USER=company
       - DB_PASSWORD=Ukshati@123
       - DB_NAME=company_db
-      - CHOKIDAR_USEPOLLING=true
-      - WATCHPACK_POLLING=true
     depends_on:
       db:
         condition: service_healthy
@@ -36,8 +31,8 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: company_db
-      MYSQL_USER: company
-      MYSQL_PASSWORD: Ukshati@123
+      MYSQL_USER=company
+      MYSQL_PASSWORD=Ukshati@123
     volumes:
       - mysql-data:/var/lib/mysql
       - ./db:/docker-entrypoint-initdb.d
