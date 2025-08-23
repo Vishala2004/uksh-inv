@@ -5,7 +5,7 @@ services:
     build:
       context: ./frontend   # build from frontend folder
       dockerfile: Dockerfile
-    image: ukshati-nextjs:latest   # tag image explicitly
+    image: ukshati-nextjs:latest
     ports:
       - "3000:3000"
     env_file:
@@ -26,13 +26,13 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.mysql
-    image: ukshati-mysql:8.0   # tag mysql image explicitly
+    image: ukshati-mysql:8.0
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: root
       MYSQL_DATABASE: company_db
-      MYSQL_USER=company
-      MYSQL_PASSWORD=Ukshati@123
+      MYSQL_USER: company
+      MYSQL_PASSWORD: Ukshati@123
     volumes:
       - mysql-data:/var/lib/mysql
       - ./db:/docker-entrypoint-initdb.d
