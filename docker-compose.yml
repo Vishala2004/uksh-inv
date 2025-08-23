@@ -3,19 +3,24 @@ version: "3.9"
 services:
   nextjs:
     build:
-      context: .           # root folder
+      context: ./frontend   # build from frontend folder
       dockerfile: Dockerfile
-    image: ukshati-nextjs:latest
+    image: ukshati-nextjs:latest   # tag image explicitly
     ports:
       - "3000:3000"
     env_file:
       - .env
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
     environment:
-      NODE_ENV: production
-      DB_HOST: db
-      DB_USER: company
-      DB_PASSWORD: Ukshati@123
-      DB_NAME: company_db
+      - NODE_ENV=development
+      - DB_HOST=db
+      - DB_USER=company
+      - DB_PASSWORD=Ukshati@123
+      - DB_NAME=company_db
+      - CHOKIDAR_USEPOLLING=true
+      - WATCHPACK_POLLING=true
     depends_on:
       db:
         condition: service_healthy
@@ -24,9 +29,9 @@ services:
 
   db:
     build:
-      context: .               
+      context: .
       dockerfile: Dockerfile.mysql
-    image: ukshati-mysql:8.0
+    image: ukshati-mysql:8.0   # tag mysql image explicitly
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: root
@@ -42,7 +47,7 @@ services:
     networks:
       - app-network
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -u company --password=$MYSQL_PASSWORD"]
+      test: ["CMD-SHELL", "mysqladmin ping -u company --password=$$MYSQL_PASSWORD"]
       interval: 5s
       timeout: 10s
       retries: 10
