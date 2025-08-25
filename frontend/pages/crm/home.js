@@ -166,7 +166,7 @@ const CRMDashboard = () => {
             <BackButton route="/dashboard" />
             </div >
             <div className="flex items-center justify-between sm:justify-start">
-              <h1 className="ml-2 sm:ml-4 text-xl font-bold text-indigo-400">CRM Dashboard</h1>
+              <h1 className="ml-2 sm:ml-4 text-xl font-bold text-indigo-400">CRM Dashboard CI/CD</h1>
             </div>
             <div className="w-full sm:w-auto">
               <div className="relative max-w-xs sm:max-w-none mx-auto sm:mx-0">
