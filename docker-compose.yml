@@ -1,13 +1,10 @@
 services:
   nextjs:
-    build: .
+    image: abhijnarao11/ukshati-frontend:latest
     ports:
       - "3000:3000"
     env_file:
       - .env
-    volumes:
-      - ./frontend:/app
-      - /app/node_modules
     environment:
       - NODE_ENV=development
       - DB_HOST=db
@@ -23,10 +20,7 @@ services:
       - app-network
 
   db:
-    build:
-      context: .
-      dockerfile: Dockerfile.mysql
-    image: custom-mysql:8.0
+    image: abhijnarao11/ukshati-database:latest
     restart: always
     environment:
       MYSQL_ROOT_PASSWORD: root
