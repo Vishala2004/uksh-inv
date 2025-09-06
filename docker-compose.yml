@@ -1,8 +1,13 @@
 services:
   nextjs:
-    image: abhijnarao11/ukshati-frontend:latest
+    build:
+      context: ./frontend   # path to your frontend folder
+      dockerfile: Dockerfile.dev
     ports:
       - "3000:3000"
+    volumes:
+      - ./frontend:/app     # mount your local code
+      - /app/node_modules   # don’t overwrite node_modules
     env_file:
       - .env
     environment:
@@ -36,7 +41,7 @@ services:
     networks:
       - app-network
     healthcheck:
-      test: [ "CMD-SHELL", "mysqladmin ping -u company --password=$$MYSQL_PASSWORD" ]
+      test: ["CMD-SHELL", "mysqladmin ping -u company --password=$$MYSQL_PASSWORD"]
       interval: 5s
       timeout: 10s
       retries: 10
@@ -44,7 +49,6 @@ services:
 volumes:
   mysql-data:
   backups:
-
 
 networks:
   app-network:
