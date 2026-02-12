@@ -125,84 +125,187 @@
 // }
 
 
+// import { connectToDB } from "../../lib/db";
+
+// export default async function handler(req, res) {
+//   if (req.method !== 'POST') {
+//     return res.status(405).json({ message: 'Method not allowed' });
+//   }
+
+//   const { stock_id, quantity_spent, used_for, recorded_by, location, remark } = req.body;
+
+//   if (!stock_id || !quantity_spent) {
+//     return res.status(400).json({ error: "Missing Stock ID or Quantity" });
+//   }
+
+//   let db;
+//   try {
+//     db = await connectToDB();
+//     await db.beginTransaction();
+
+//     // 1. Check if item exists in 'stock' table
+//     const [stockRows] = await db.execute("SELECT quantity FROM stock WHERE stock_id = ? FOR UPDATE", [stock_id]);
+
+//     let currentQty = 0;
+
+//     if (stockRows.length === 0) {
+//       // Self-Healing: Copy item from 'rates' if missing
+//       const [rateRows] = await db.execute("SELECT item_name, price_pu, quantity, category_id FROM rates WHERE rate_id = ?", [stock_id]);
+
+//       if (rateRows.length === 0) {
+//         await db.rollback();
+//         return res.status(404).json({ error: "Item not found in any database table." });
+//       }
+
+//       const rateData = rateRows[0];
+//       currentQty = parseInt(rateData.quantity); 
+
+//       await db.execute(
+//         `INSERT INTO stock (stock_id, item_name, quantity, price_pu, category_id) 
+//          VALUES (?, ?, ?, ?, ?)`,
+//         [stock_id, rateData.item_name, rateData.quantity, rateData.price_pu, rateData.category_id || null]
+//       );
+      
+//     } else {
+//       currentQty = parseInt(stockRows[0].quantity);
+//     }
+
+//     // 2. Validate Quantity
+//     const spendQty = parseInt(quantity_spent);
+//     if (currentQty < spendQty) {
+//       await db.rollback();
+//       return res.status(400).json({ error: `Not enough stock! Current: ${currentQty}` });
+//     }
+
+//     // 3. Deduct Stock
+//     await db.execute("UPDATE stock SET quantity = quantity - ? WHERE stock_id = ?", [spendQty, stock_id]);
+//     await db.execute("UPDATE rates SET quantity = quantity - ? WHERE rate_id = ?", [spendQty, stock_id]);
+
+//     // 4. Save History
+//     await db.execute(
+//       `INSERT INTO inventory_spent 
+//        (stock_id, quantity_used, used_for, recorded_by, location, remark, spent_at, recorded_date) 
+//        VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURDATE())`,
+//       [
+//         stock_id, 
+//         spendQty, 
+//         used_for || null, 
+//         recorded_by || null, 
+//         location || '', 
+//         remark || ''
+//       ]
+//     );
+
+//     await db.commit();
+//     res.status(200).json({ message: "Stock spent successfully" });
+
+//   } catch (error) {
+//     if (db) await db.rollback();
+//     console.error("Spend Error:", error);
+//     res.status(500).json({ error: error.message });
+//   } finally {
+//     if (db) db.release();
+//   }
+// }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 import { connectToDB } from "../../lib/db";
 
 export default async function handler(req, res) {
-  if (req.method !== 'POST') {
-    return res.status(405).json({ message: 'Method not allowed' });
+  if (req.method !== "POST") {
+    return res.status(405).json({ error: "Method not allowed" });
   }
 
-  const { stock_id, quantity_spent, used_for, recorded_by, location, remark } = req.body;
+  const {
+    stock_id,
+    quantity_spent,
+    used_for,
+    recorded_by,
+    location,
+    remark
+  } = req.body;
 
   if (!stock_id || !quantity_spent) {
     return res.status(400).json({ error: "Missing Stock ID or Quantity" });
   }
 
   let db;
+
   try {
     db = await connectToDB();
     await db.beginTransaction();
 
-    // 1. Check if item exists in 'stock' table
-    const [stockRows] = await db.execute("SELECT quantity FROM stock WHERE stock_id = ? FOR UPDATE", [stock_id]);
+    const spendQty = parseInt(quantity_spent);
 
-    let currentQty = 0;
+    // 🔹 Lock row in rates table only
+    const [[item]] = await db.execute(
+      "SELECT quantity FROM rates WHERE rate_id = ? FOR UPDATE",
+      [stock_id]
+    );
 
-    if (stockRows.length === 0) {
-      // Self-Healing: Copy item from 'rates' if missing
-      const [rateRows] = await db.execute("SELECT item_name, price_pu, quantity, category_id FROM rates WHERE rate_id = ?", [stock_id]);
-
-      if (rateRows.length === 0) {
-        await db.rollback();
-        return res.status(404).json({ error: "Item not found in any database table." });
-      }
-
-      const rateData = rateRows[0];
-      currentQty = parseInt(rateData.quantity); 
-
-      await db.execute(
-        `INSERT INTO stock (stock_id, item_name, quantity, price_pu, category_id) 
-         VALUES (?, ?, ?, ?, ?)`,
-        [stock_id, rateData.item_name, rateData.quantity, rateData.price_pu, rateData.category_id || null]
-      );
-      
-    } else {
-      currentQty = parseInt(stockRows[0].quantity);
+    if (!item) {
+      await db.rollback();
+      return res.status(404).json({ error: "Item not found" });
     }
 
-    // 2. Validate Quantity
-    const spendQty = parseInt(quantity_spent);
+    const currentQty = parseInt(item.quantity);
+
     if (currentQty < spendQty) {
       await db.rollback();
-      return res.status(400).json({ error: `Not enough stock! Current: ${currentQty}` });
+      return res.status(400).json({
+        error: `Not enough stock! Available: ${currentQty}`
+      });
     }
 
-    // 3. Deduct Stock
-    await db.execute("UPDATE stock SET quantity = quantity - ? WHERE stock_id = ?", [spendQty, stock_id]);
-    await db.execute("UPDATE rates SET quantity = quantity - ? WHERE rate_id = ?", [spendQty, stock_id]);
-
-    // 4. Save History
+    // ✅ Deduct ONLY ONCE from rates
     await db.execute(
-      `INSERT INTO inventory_spent 
-       (stock_id, quantity_used, used_for, recorded_by, location, remark, spent_at, recorded_date) 
-       VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURDATE())`,
+      "UPDATE rates SET quantity = quantity - ? WHERE rate_id = ?",
+      [spendQty, stock_id]
+    );
+
+    // 🔹 Save history
+    await db.execute(
+      `INSERT INTO inventory_spent
+       (stock_id, quantity_used, used_for, recorded_by, location, remark, spent_at)
+       VALUES (?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
       [
-        stock_id, 
-        spendQty, 
-        used_for || null, 
-        recorded_by || null, 
-        location || '', 
-        remark || ''
+        stock_id,
+        spendQty,
+        used_for || null,
+        recorded_by || null,
+        location || "",
+        remark || ""
       ]
     );
 
     await db.commit();
-    res.status(200).json({ message: "Stock spent successfully" });
+
+    return res.status(200).json({
+      message: "Stock spent successfully"
+    });
 
   } catch (error) {
     if (db) await db.rollback();
     console.error("Spend Error:", error);
-    res.status(500).json({ error: error.message });
+    return res.status(500).json({ error: error.message });
   } finally {
     if (db) db.release();
   }

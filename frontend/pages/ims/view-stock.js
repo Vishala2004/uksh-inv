@@ -1258,283 +1258,685 @@
 //   );
 // }
 
+// "use client";
+// import { useState, useEffect, useMemo } from "react";
+// import { useRouter } from "next/router";
+// import { 
+//   FiSearch, FiFilter, FiShoppingCart, FiTrash2, FiUpload, FiX, FiCheck, FiMapPin, FiUser, FiBriefcase, FiFileText
+// } from "react-icons/fi";
+// import { TableSkeleton } from "@/components/skeleton";
+// import BackButton from "@/components/BackButton";
+
+// export default function ViewStock() {
+//   const router = useRouter();
+//   const [stocks, setStocks] = useState([]);
+//   const [categories, setCategories] = useState([]);
+//   const [subcategories, setSubcategories] = useState([]);
+  
+//   // UI State
+//   const [loading, setLoading] = useState(true);
+//   const [searchQuery, setSearchQuery] = useState("");
+//   const [selectedCategory, setSelectedCategory] = useState("all");
+//   const [selectedSubcategory, setSelectedSubcategory] = useState("all");
+
+//   // --- SPEND MODAL STATE ---
+//   const [isSpendModalOpen, setIsSpendModalOpen] = useState(false);
+//   const [spendItem, setSpendItem] = useState(null);
+  
+//   const [spendForm, setSpendForm] = useState({
+//     quantity: "",
+//     used_for: "",    
+//     recorded_by: "", 
+//     location: "",
+//     remark: ""
+//   });
+
+//   // --- FETCH DATA ---
+//   const fetchData = async () => {
+//     try {
+//       setLoading(true);
+//       const [stockRes, catRes, subRes] = await Promise.all([
+//         fetch("/api/stocks"),
+//         fetch("/api/categories"),
+//         fetch("/api/subcategories")
+//       ]);
+
+//       const stocksData = await stockRes.json();
+//       const catData = await catRes.json();
+//       const subData = await subRes.json();
+
+//       setStocks(Array.isArray(stocksData) ? stocksData : []);
+//       // Handle different API response structures for categories
+//       setCategories(Array.isArray(catData) ? catData : catData.categories || []);
+//       setSubcategories(Array.isArray(subData) ? subData : subData.subcategories || []);
+//     } catch (error) {
+//       console.error("Error loading data:", error);
+//     } finally {
+//       setLoading(false);
+//     }
+//   };
+
+//   useEffect(() => {
+//     fetchData();
+//   }, []);
+
+//   // --- SMART MAPPING HELPERS (Fixes your issue) ---
+//   // If stock has ID but no name, we find the name from the lists
+//   const getStockCategoryName = (stock) => {
+//     if (stock.category_name) return stock.category_name;
+//     const cat = categories.find(c => c.category_id === stock.category_id);
+//     return cat ? cat.category_name : "Uncategorized";
+//   };
+
+//   const getStockSubcategoryName = (stock) => {
+//     if (stock.subcategory_name) return stock.subcategory_name;
+//     const sub = subcategories.find(s => s.subcategory_id === stock.subcategory_id);
+//     return sub ? sub.subcategory_name : "-";
+//   };
+
+//   // --- FILTERING LOGIC ---
+//   const filterDropdownSubcats = useMemo(() => {
+//     if (selectedCategory === "all") return [];
+//     // Find ID of selected category name
+//     const catObj = categories.find(c => c.category_name === selectedCategory);
+//     if (!catObj) return [];
+//     // Filter subcats that match that ID
+//     return subcategories.filter(s => s.category_id === catObj.category_id);
+//   }, [selectedCategory, categories, subcategories]);
+
+//   const filteredStocks = useMemo(() => {
+//     return stocks.filter(stock => {
+//       // Resolve Names
+//       const catName = getStockCategoryName(stock);
+//       const subName = getStockSubcategoryName(stock);
+
+//       const categoryMatch = selectedCategory === "all" || catName === selectedCategory;
+//       const subcategoryMatch = selectedSubcategory === "all" || subName === selectedSubcategory;
+      
+//       const query = searchQuery.toLowerCase();
+//       const searchMatch = 
+//         String(stock?.item_name || '').toLowerCase().includes(query) ||
+//         String(subName || '').toLowerCase().includes(query);
+
+//       return categoryMatch && subcategoryMatch && searchMatch;
+//     });
+//   }, [stocks, selectedCategory, selectedSubcategory, searchQuery, categories, subcategories]);
+
+//   // --- ACTIONS ---
+//   const openSpendModal = (stock) => {
+//     setSpendItem(stock);
+//     setSpendForm({ quantity: "", used_for: "", recorded_by: "", location: "", remark: "" });
+//     setIsSpendModalOpen(true);
+//   };
+
+//   const confirmSpend = async (e) => {
+//     e.preventDefault();
+//     if (!spendForm.quantity || parseInt(spendForm.quantity) <= 0) return alert("Invalid quantity");
+//     if (parseInt(spendForm.quantity) > parseInt(spendItem.quantity)) return alert("Not enough stock!");
+
+//     try {
+//       const response = await fetch("/api/spend", {
+//         method: "POST",
+//         headers: { "Content-Type": "application/json" },
+//         body: JSON.stringify({
+//           stock_id: spendItem.rate_id || spendItem.stock_id, // Handle both ID types
+//           quantity_spent: spendForm.quantity,
+//           used_for: spendForm.used_for,
+//           recorded_by: spendForm.recorded_by,
+//           location: spendForm.location,
+//           remark: spendForm.remark
+//         }),
+//       });
+
+//       if (!response.ok) throw new Error("Failed to spend stock");
+//       alert("Success! Usage recorded.");
+//       setIsSpendModalOpen(false);
+//       fetchData(); 
+//     } catch (error) {
+//       alert("Error: " + error.message);
+//     }
+//   };
+
+//   const handleDelete = async (id) => {
+//     if(!confirm("Are you sure?")) return;
+//     await fetch(`/api/delete-stock?id=${id}`, { method: 'DELETE' });
+//     setStocks(prev => prev.filter(s => (s.rate_id || s.stock_id) !== id));
+//   };
+
+//   return (
+//     <div className="min-h-screen bg-black text-white p-6">
+//       <header className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+//         <div className="flex items-center gap-4 w-full md:w-auto">
+//           <BackButton route="/ims/home" />
+//           <h1 className="text-2xl font-bold text-blue-500">Spend Inventory</h1>
+//         </div>
+//         <div className="flex gap-3">
+//            <button onClick={() => router.push("/ims/stocks")} className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg transition">
+//              <FiUpload /> <span className="hidden sm:inline">Bulk Upload</span>
+//            </button>
+//         </div>
+//       </header>
+
+//       <main className="max-w-7xl mx-auto bg-gray-900 border border-gray-800 rounded-xl overflow-hidden shadow-2xl">
+//         {/* Toolbar */}
+//         <div className="p-4 border-b border-gray-800 flex flex-col md:flex-row justify-between items-center gap-4">
+//           <h2 className="text-lg font-bold flex items-center gap-2">
+//             <div className="p-2 bg-blue-500/20 rounded-lg"><FiShoppingCart className="text-blue-500"/></div>
+//             Stock List
+//           </h2>
+//           <div className="flex gap-3 w-full md:w-auto items-center flex-wrap">
+//              <div className="relative flex-1 min-w-[200px]">
+//                <FiSearch className="absolute left-3 top-3 text-gray-500"/>
+//                <input type="text" placeholder="Search..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-10 pr-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-sm w-full focus:border-blue-500 outline-none" />
+//              </div>
+             
+//              {/* Category Filter */}
+//              <div className="relative">
+//                 <FiFilter className="absolute left-3 top-3 text-gray-500"/>
+//                 <select value={selectedCategory} onChange={(e) => { setSelectedCategory(e.target.value); setSelectedSubcategory("all"); }} className="pl-10 pr-8 py-2 bg-gray-800 border border-gray-700 rounded-lg text-sm appearance-none focus:border-blue-500 outline-none cursor-pointer">
+//                   <option value="all">All Categories</option>
+//                   {categories.map(c => <option key={c.category_id} value={c.category_name}>{c.category_name}</option>)}
+//                 </select>
+//              </div>
+
+//              {/* Subcategory Filter (Only shows when needed) */}
+//              {selectedCategory !== "all" && filterDropdownSubcats.length > 0 && (
+//                  <div className="relative animate-fade-in-left">
+//                    <FiFilter className="absolute left-3 top-3 text-cyan-500"/>
+//                    <select value={selectedSubcategory} onChange={(e) => setSelectedSubcategory(e.target.value)} className="pl-10 pr-8 py-2 bg-gray-800 border border-cyan-500/50 rounded-lg text-sm appearance-none focus:border-cyan-500 outline-none cursor-pointer text-cyan-100">
+//                       <option value="all">All Subcategories</option>
+//                       {filterDropdownSubcats.map(sub => <option key={sub.subcategory_id} value={sub.subcategory_name}>{sub.subcategory_name}</option>)}
+//                    </select>
+//                  </div>
+//              )}
+//           </div>
+//         </div>
+
+//         {/* Table */}
+//         <div className="overflow-x-auto">
+//           <table className="w-full text-left border-collapse">
+//             <thead className="bg-gray-800 text-gray-400 text-xs uppercase tracking-wider">
+//               <tr>
+//                 <th className="p-4">Product</th>
+//                 <th className="p-4">Category</th>
+//                 <th className="p-4">Subcategory</th>
+//                 <th className="p-4 text-center">Qty</th>
+//                 <th className="p-4 text-right">Unit Price</th>
+//                 <th className="p-4 text-center">Actions</th>
+//               </tr>
+//             </thead>
+//             <tbody className="divide-y divide-gray-800">
+//               {loading ? (
+//                 <tr><td colSpan="6" className="p-0"><TableSkeleton rows={5} /></td></tr>
+//               ) : filteredStocks.length === 0 ? (
+//                 <tr><td colSpan="6" className="p-8 text-center text-gray-500">No stock found.</td></tr>
+//               ) : (
+//                 filteredStocks.map((stock) => {
+//                   const subName = getStockSubcategoryName(stock);
+//                   const catName = getStockCategoryName(stock);
+//                   const sId = stock.rate_id || stock.stock_id;
+
+//                   return (
+//                     <tr key={sId} className="hover:bg-gray-800/50 transition-colors">
+//                       <td className="p-4 font-medium text-white">{stock.item_name}</td>
+//                       <td className="p-4"><span className="bg-indigo-900/50 text-indigo-300 px-2 py-1 rounded text-xs border border-indigo-800">{catName}</span></td>
+//                       <td className="p-4">{subName !== "-" ? <span className="bg-gray-800 text-gray-300 px-2 py-1 rounded text-xs border border-gray-700">{subName}</span> : <span className="text-gray-600">-</span>}</td>
+//                       <td className="p-4 text-center"><span className={`font-bold ${stock.quantity < 10 ? 'text-red-400' : 'text-green-400'}`}>{stock.quantity}</span></td>
+//                       <td className="p-4 text-right text-gray-300">₹{Number(stock.price_pu).toFixed(2)}</td>
+//                       <td className="p-4 flex justify-center gap-2">
+//                         <button onClick={() => openSpendModal(stock)} className="p-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition shadow-lg shadow-blue-900/20" title="Spend Item"><FiShoppingCart /></button>
+//                         <button onClick={() => handleDelete(sId)} className="p-2 bg-red-900/30 hover:bg-red-900/50 text-red-400 border border-red-900 rounded-lg transition" title="Delete Item"><FiTrash2 /></button>
+//                       </td>
+//                     </tr>
+//                   );
+//                 })
+//               )}
+//             </tbody>
+//           </table>
+//         </div>
+//       </main>
+
+//       {/* MODAL (Same as before) */}
+//       {isSpendModalOpen && spendItem && (
+//         <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+//           <div className="bg-gray-900 border border-gray-700 rounded-xl w-full max-w-lg p-6 shadow-2xl relative">
+//             <button onClick={() => setIsSpendModalOpen(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white"><FiX size={24}/></button>
+//             <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
+//               <span className="p-2 bg-blue-500/20 rounded-lg text-blue-400"><FiShoppingCart/></span>
+//               Spend Item: <span className="text-blue-400">{spendItem.item_name}</span>
+//             </h2>
+//             <form onSubmit={confirmSpend} className="space-y-4">
+//               <div className="grid grid-cols-2 gap-4">
+//                 <div className="col-span-2">
+//                    <label className="text-xs text-gray-500 uppercase tracking-wide block mb-1">Quantity (Available: {spendItem.quantity})</label>
+//                    <input type="number" required autoFocus value={spendForm.quantity} onChange={(e) => setSpendForm({...spendForm, quantity: e.target.value})} className="w-full bg-gray-800 border border-gray-600 rounded-lg p-3 text-white text-lg outline-none focus:border-blue-500 transition" placeholder="0" />
+//                 </div>
+//                 <div>
+//                    <label className="text-xs text-gray-500 uppercase tracking-wide block mb-1 flex gap-1"><FiBriefcase/> Project</label>
+//                    <input type="text" value={spendForm.used_for} onChange={(e) => setSpendForm({...spendForm, used_for: e.target.value})} className="w-full bg-gray-800 border border-gray-600 rounded-lg p-3 text-white outline-none focus:border-blue-500 transition" placeholder="Project Name" />
+//                 </div>
+//                 <div>
+//                    <label className="text-xs text-gray-500 uppercase tracking-wide block mb-1 flex gap-1"><FiUser/> Employee</label>
+//                    <input type="text" value={spendForm.recorded_by} onChange={(e) => setSpendForm({...spendForm, recorded_by: e.target.value})} className="w-full bg-gray-800 border border-gray-600 rounded-lg p-3 text-white outline-none focus:border-blue-500 transition" placeholder="Name" />
+//                 </div>
+//                 <div className="col-span-2">
+//                    <label className="text-xs text-gray-500 uppercase tracking-wide block mb-1 flex gap-1"><FiMapPin/> Location</label>
+//                    <input type="text" value={spendForm.location} onChange={(e) => setSpendForm({...spendForm, location: e.target.value})} className="w-full bg-gray-800 border border-gray-600 rounded-lg p-3 text-white outline-none focus:border-blue-500 transition" placeholder="Site Location" />
+//                 </div>
+//                 <div className="col-span-2">
+//                    <label className="text-xs text-gray-500 uppercase tracking-wide block mb-1 flex gap-1"><FiFileText/> Remark</label>
+//                    <textarea value={spendForm.remark} onChange={(e) => setSpendForm({...spendForm, remark: e.target.value})} className="w-full bg-gray-800 border border-gray-600 rounded-lg p-3 text-white outline-none focus:border-blue-500 transition h-20 resize-none" placeholder="Notes..." />
+//                 </div>
+//               </div>
+//               <button type="submit" className="w-full bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white font-bold py-3 rounded-lg mt-4 flex items-center justify-center gap-2 transition-all active:scale-95 shadow-lg">
+//                 <FiCheck /> Confirm Usage
+//               </button>
+//             </form>
+//           </div>
+//         </div>
+//       )}
+//     </div>
+//   );
+// }
+
+
+
+
+
+
+
+
+
+
 "use client";
-import { useState, useEffect, useMemo } from "react";
-import { useRouter } from "next/router";
-import { 
-  FiSearch, FiFilter, FiShoppingCart, FiTrash2, FiUpload, FiX, FiCheck, FiMapPin, FiUser, FiBriefcase, FiFileText
+import { useState, useEffect, useCallback, useMemo } from "react";
+import { useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  FiShoppingCart,
+  FiSearch,
+  FiX,
+  FiUser,
+  FiPackage,
+  FiActivity,
+  FiAlertTriangle,
+  FiFilter
 } from "react-icons/fi";
-import { TableSkeleton } from "@/components/skeleton";
 import BackButton from "@/components/BackButton";
 
-export default function ViewStock() {
+export default function StockDetails() {
   const router = useRouter();
+
+  // ---------------- DATA ----------------
   const [stocks, setStocks] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [subcategories, setSubcategories] = useState([]);
-  
-  // UI State
-  const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("all");
-  const [selectedSubcategory, setSelectedSubcategory] = useState("all");
+  const [projects, setProjects] = useState([]);
+  const [employees, setEmployees] = useState([]);
 
-  // --- SPEND MODAL STATE ---
-  const [isSpendModalOpen, setIsSpendModalOpen] = useState(false);
-  const [spendItem, setSpendItem] = useState(null);
-  
-  const [spendForm, setSpendForm] = useState({
-    quantity: "",
-    used_for: "",    
-    recorded_by: "", 
-    location: "",
-    remark: ""
-  });
+  // ---------------- UI ----------------
+const [searchQuery, setSearchQuery] = useState("");
+const [selectedCategory, setSelectedCategory] = useState("all");
+const [selectedSubcategory, setSelectedSubcategory] = useState("all");
+const [loading, setLoading] = useState(true);
 
-  // --- FETCH DATA ---
-  const fetchData = async () => {
+
+  // ---------------- MODAL ----------------
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedStock, setSelectedStock] = useState(null);
+  const [selectedProject, setSelectedProject] = useState("");
+  const [selectedEmployee, setSelectedEmployee] = useState("");
+  const [spendQty, setSpendQty] = useState("");
+  const [location, setLocation] = useState("");
+  const [remark, setRemark] = useState("");
+  const [errors, setErrors] = useState([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // ---------------- FETCH ----------------
+  const fetchData = useCallback(async () => {
     try {
       setLoading(true);
-      const [stockRes, catRes, subRes] = await Promise.all([
+
+      const [stockRes, catRes, projRes, empRes] = await Promise.all([
         fetch("/api/stocks"),
         fetch("/api/categories"),
-        fetch("/api/subcategories")
+        fetch("/api/projects"),
+        fetch("/api/employees")
       ]);
 
-      const stocksData = await stockRes.json();
+      const stockData = await stockRes.json();
       const catData = await catRes.json();
-      const subData = await subRes.json();
+      const projData = await projRes.json();
+      const empData = await empRes.json();
 
-      setStocks(Array.isArray(stocksData) ? stocksData : []);
-      // Handle different API response structures for categories
-      setCategories(Array.isArray(catData) ? catData : catData.categories || []);
-      setSubcategories(Array.isArray(subData) ? subData : subData.subcategories || []);
-    } catch (error) {
-      console.error("Error loading data:", error);
+      setStocks(Array.isArray(stockData) ? stockData : []);
+      setCategories(catData.categories || []);
+      setProjects(projData || []);
+      setEmployees(empData.employees || []);
+
+    } catch (err) {
+      console.error("Fetch error:", err);
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchData();
   }, []);
 
-  // --- SMART MAPPING HELPERS (Fixes your issue) ---
-  // If stock has ID but no name, we find the name from the lists
-  const getStockCategoryName = (stock) => {
-    if (stock.category_name) return stock.category_name;
-    const cat = categories.find(c => c.category_id === stock.category_id);
-    return cat ? cat.category_name : "Uncategorized";
-  };
+useEffect(() => {
+  fetchData();
+}, [fetchData]);
 
-  const getStockSubcategoryName = (stock) => {
-    if (stock.subcategory_name) return stock.subcategory_name;
-    const sub = subcategories.find(s => s.subcategory_id === stock.subcategory_id);
-    return sub ? sub.subcategory_name : "-";
-  };
+useEffect(() => {
+  setSelectedSubcategory("all");
+}, [selectedCategory]);
 
-  // --- FILTERING LOGIC ---
-  const filterDropdownSubcats = useMemo(() => {
-    if (selectedCategory === "all") return [];
-    // Find ID of selected category name
-    const catObj = categories.find(c => c.category_name === selectedCategory);
-    if (!catObj) return [];
-    // Filter subcats that match that ID
-    return subcategories.filter(s => s.category_id === catObj.category_id);
-  }, [selectedCategory, categories, subcategories]);
 
+  // ---------------- FILTER ----------------
   const filteredStocks = useMemo(() => {
-    return stocks.filter(stock => {
-      // Resolve Names
-      const catName = getStockCategoryName(stock);
-      const subName = getStockSubcategoryName(stock);
+  return stocks.filter((stock) => {
 
-      const categoryMatch = selectedCategory === "all" || catName === selectedCategory;
-      const subcategoryMatch = selectedSubcategory === "all" || subName === selectedSubcategory;
-      
-      const query = searchQuery.toLowerCase();
-      const searchMatch = 
-        String(stock?.item_name || '').toLowerCase().includes(query) ||
-        String(subName || '').toLowerCase().includes(query);
+    const categoryMatch =
+      selectedCategory === "all" ||
+      stock.category_name === selectedCategory;
 
-      return categoryMatch && subcategoryMatch && searchMatch;
-    });
-  }, [stocks, selectedCategory, selectedSubcategory, searchQuery, categories, subcategories]);
+    const subcategoryMatch =
+      selectedSubcategory === "all" ||
+      stock.subcategory_name === selectedSubcategory;
 
-  // --- ACTIONS ---
-  const openSpendModal = (stock) => {
-    setSpendItem(stock);
-    setSpendForm({ quantity: "", used_for: "", recorded_by: "", location: "", remark: "" });
-    setIsSpendModalOpen(true);
+    const searchMatch =
+      stock.item_name
+        .toLowerCase()
+        .includes(searchQuery.toLowerCase());
+
+    return categoryMatch && subcategoryMatch && searchMatch;
+  });
+}, [stocks, selectedCategory, selectedSubcategory, searchQuery]);
+
+  // ---------------- MODAL ----------------
+  const openModal = (stock) => {
+    setSelectedStock(stock);
+    setSelectedProject("");
+    setSelectedEmployee("");
+    setSpendQty("");
+    setLocation("");
+    setRemark("");
+    setErrors([]);
+    setIsModalOpen(true);
   };
 
-  const confirmSpend = async (e) => {
-    e.preventDefault();
-    if (!spendForm.quantity || parseInt(spendForm.quantity) <= 0) return alert("Invalid quantity");
-    if (parseInt(spendForm.quantity) > parseInt(spendItem.quantity)) return alert("Not enough stock!");
+  const closeModal = () => {
+    setIsModalOpen(false);
+  };
+
+  // ---------------- SPEND ----------------
+  const handleSpendStock = async () => {
+
+    if (isSubmitting) return;
+
+    const newErrors = [];
+
+    if (!selectedProject) newErrors.push("Project is required");
+    if (!selectedEmployee) newErrors.push("Employee is required");
+    if (!spendQty || spendQty <= 0)
+      newErrors.push("Valid quantity required");
+    if (!location) newErrors.push("Location required");
+
+    if (Number(spendQty) > Number(selectedStock.quantity))
+      newErrors.push("Quantity exceeds available stock");
+
+    if (newErrors.length > 0) {
+      setErrors(newErrors);
+      return;
+    }
 
     try {
-      const response = await fetch("/api/spend", {
+      setIsSubmitting(true);
+
+      const res = await fetch("/api/spend", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          stock_id: spendItem.rate_id || spendItem.stock_id, // Handle both ID types
-          quantity_spent: spendForm.quantity,
-          used_for: spendForm.used_for,
-          recorded_by: spendForm.recorded_by,
-          location: spendForm.location,
-          remark: spendForm.remark
-        }),
+          stock_id: selectedStock.stock_id,
+          quantity_spent: Number(spendQty),
+          used_for: Number(selectedProject),
+          recorded_by: Number(selectedEmployee),
+          location,
+          remark
+        })
       });
 
-      if (!response.ok) throw new Error("Failed to spend stock");
-      alert("Success! Usage recorded.");
-      setIsSpendModalOpen(false);
-      fetchData(); 
-    } catch (error) {
-      alert("Error: " + error.message);
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Spend failed");
+      }
+
+      await fetchData();
+      closeModal();
+
+    } catch (err) {
+      setErrors([err.message]);
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
-  const handleDelete = async (id) => {
-    if(!confirm("Are you sure?")) return;
-    await fetch(`/api/delete-stock?id=${id}`, { method: 'DELETE' });
-    setStocks(prev => prev.filter(s => (s.rate_id || s.stock_id) !== id));
-  };
-
   return (
-    <div className="min-h-screen bg-black text-white p-6">
-      <header className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
-        <div className="flex items-center gap-4 w-full md:w-auto">
-          <BackButton route="/ims/home" />
-          <h1 className="text-2xl font-bold text-blue-500">Spend Inventory</h1>
-        </div>
-        <div className="flex gap-3">
-           <button onClick={() => router.push("/ims/stocks")} className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg transition">
-             <FiUpload /> <span className="hidden sm:inline">Bulk Upload</span>
-           </button>
-        </div>
+    <div className="min-h-screen bg-black text-gray-100">
+
+      {/* Header */}
+      <header className="p-4 border-b border-gray-700 flex justify-between items-center">
+        <BackButton route="/ims/home" />
+        <h1 className="text-2xl font-bold text-blue-400">
+          Spend Inventory
+        </h1>
+        <button
+          onClick={() => router.push("/ims/inventory-spent")}
+          className="flex items-center gap-2 hover:text-blue-400"
+        >
+          <FiActivity /> View Inventory Spent
+        </button>
       </header>
 
-      <main className="max-w-7xl mx-auto bg-gray-900 border border-gray-800 rounded-xl overflow-hidden shadow-2xl">
-        {/* Toolbar */}
-        <div className="p-4 border-b border-gray-800 flex flex-col md:flex-row justify-between items-center gap-4">
-          <h2 className="text-lg font-bold flex items-center gap-2">
-            <div className="p-2 bg-blue-500/20 rounded-lg"><FiShoppingCart className="text-blue-500"/></div>
-            Stock List
-          </h2>
-          <div className="flex gap-3 w-full md:w-auto items-center flex-wrap">
-             <div className="relative flex-1 min-w-[200px]">
-               <FiSearch className="absolute left-3 top-3 text-gray-500"/>
-               <input type="text" placeholder="Search..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="pl-10 pr-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-sm w-full focus:border-blue-500 outline-none" />
-             </div>
-             
-             {/* Category Filter */}
-             <div className="relative">
-                <FiFilter className="absolute left-3 top-3 text-gray-500"/>
-                <select value={selectedCategory} onChange={(e) => { setSelectedCategory(e.target.value); setSelectedSubcategory("all"); }} className="pl-10 pr-8 py-2 bg-gray-800 border border-gray-700 rounded-lg text-sm appearance-none focus:border-blue-500 outline-none cursor-pointer">
-                  <option value="all">All Categories</option>
-                  {categories.map(c => <option key={c.category_id} value={c.category_name}>{c.category_name}</option>)}
-                </select>
-             </div>
+    {/* FILTER BAR */}
+<div className="bg-gray-900 border border-gray-800 rounded-xl p-4 flex flex-wrap items-center gap-4 mx-6 mt-6">
 
-             {/* Subcategory Filter (Only shows when needed) */}
-             {selectedCategory !== "all" && filterDropdownSubcats.length > 0 && (
-                 <div className="relative animate-fade-in-left">
-                   <FiFilter className="absolute left-3 top-3 text-cyan-500"/>
-                   <select value={selectedSubcategory} onChange={(e) => setSelectedSubcategory(e.target.value)} className="pl-10 pr-8 py-2 bg-gray-800 border border-cyan-500/50 rounded-lg text-sm appearance-none focus:border-cyan-500 outline-none cursor-pointer text-cyan-100">
-                      <option value="all">All Subcategories</option>
-                      {filterDropdownSubcats.map(sub => <option key={sub.subcategory_id} value={sub.subcategory_name}>{sub.subcategory_name}</option>)}
-                   </select>
-                 </div>
-             )}
-          </div>
-        </div>
+  {/* Search */}
+  <div className="relative">
+    <FiSearch className="absolute left-3 top-3 text-gray-400" />
+    <input
+      type="text"
+      placeholder="Search..."
+      value={searchQuery}
+      onChange={(e) => setSearchQuery(e.target.value)}
+      className="pl-10 pr-4 py-2 bg-gray-800 border border-gray-700 rounded-lg text-sm w-64 focus:border-blue-500 outline-none"
+    />
+  </div>
 
-        {/* Table */}
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-gray-800 text-gray-400 text-xs uppercase tracking-wider">
-              <tr>
-                <th className="p-4">Product</th>
-                <th className="p-4">Category</th>
-                <th className="p-4">Subcategory</th>
-                <th className="p-4 text-center">Qty</th>
-                <th className="p-4 text-right">Unit Price</th>
-                <th className="p-4 text-center">Actions</th>
+  {/* Category Filter */}
+  <div className="relative">
+    <FiFilter className="absolute left-3 top-3 text-gray-400" />
+    <select
+      value={selectedCategory}
+      onChange={(e) => {
+        setSelectedCategory(e.target.value);
+        setSelectedSubcategory("all");
+      }}
+      className="pl-10 pr-8 py-2 bg-gray-800 border border-gray-700 rounded-lg text-sm appearance-none focus:border-blue-500 outline-none cursor-pointer"
+    >
+      <option value="all">All Categories</option>
+      {categories.map((cat) => (
+        <option key={cat.category_id} value={cat.category_name}>
+          {cat.category_name}
+        </option>
+      ))}
+    </select>
+  </div>
+
+  {/* Subcategory Filter */}
+  {selectedCategory !== "all" && (
+    <div className="relative">
+      <FiFilter className="absolute left-3 top-3 text-cyan-400" />
+      <select
+        value={selectedSubcategory}
+        onChange={(e) => setSelectedSubcategory(e.target.value)}
+        className="pl-10 pr-8 py-2 bg-gray-800 border border-cyan-500/50 rounded-lg text-sm appearance-none focus:border-cyan-500 outline-none cursor-pointer text-cyan-100"
+      >
+        <option value="all">All Subcategories</option>
+
+        {stocks
+          .filter(
+            (s) =>
+              selectedCategory === "all" ||
+              s.category_name === selectedCategory
+          )
+          .map((s) => s.subcategory_name)
+          .filter((v, i, arr) => v && arr.indexOf(v) === i)
+          .map((sub) => (
+            <option key={sub} value={sub}>
+              {sub}
+            </option>
+          ))}
+      </select>
+    </div>
+  )}
+</div>
+
+
+      {/* Table */}
+      <div className="px-6 pb-10">
+        <table className="w-full">
+          <thead className="bg-gray-800">
+            <tr>
+              <th className="p-3 text-left">Product</th>
+              <th className="p-3 text-left">Category</th>
+              <th className="p-3 text-left">Subcategory</th>
+              <th className="p-3 text-left">Qty</th>
+              <th className="p-3 text-left">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredStocks.map((stock) => (
+              <tr key={stock.stock_id} className="border-b border-gray-700">
+                <td className="p-3">{stock.item_name}</td>
+                <td className="p-3">{stock.category_name}</td>
+                <td className="p-3">
+                  {stock.subcategory_name || "-"}
+                </td>
+                <td className="p-3">{stock.quantity}</td>
+                <td className="p-3">
+                  <button
+                    onClick={() => openModal(stock)}
+                    className="bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-lg flex items-center gap-2"
+                  >
+                    <FiShoppingCart /> Spend
+                  </button>
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-800">
-              {loading ? (
-                <tr><td colSpan="6" className="p-0"><TableSkeleton rows={5} /></td></tr>
-              ) : filteredStocks.length === 0 ? (
-                <tr><td colSpan="6" className="p-8 text-center text-gray-500">No stock found.</td></tr>
-              ) : (
-                filteredStocks.map((stock) => {
-                  const subName = getStockSubcategoryName(stock);
-                  const catName = getStockCategoryName(stock);
-                  const sId = stock.rate_id || stock.stock_id;
+            ))}
+          </tbody>
+        </table>
+      </div>
 
-                  return (
-                    <tr key={sId} className="hover:bg-gray-800/50 transition-colors">
-                      <td className="p-4 font-medium text-white">{stock.item_name}</td>
-                      <td className="p-4"><span className="bg-indigo-900/50 text-indigo-300 px-2 py-1 rounded text-xs border border-indigo-800">{catName}</span></td>
-                      <td className="p-4">{subName !== "-" ? <span className="bg-gray-800 text-gray-300 px-2 py-1 rounded text-xs border border-gray-700">{subName}</span> : <span className="text-gray-600">-</span>}</td>
-                      <td className="p-4 text-center"><span className={`font-bold ${stock.quantity < 10 ? 'text-red-400' : 'text-green-400'}`}>{stock.quantity}</span></td>
-                      <td className="p-4 text-right text-gray-300">₹{Number(stock.price_pu).toFixed(2)}</td>
-                      <td className="p-4 flex justify-center gap-2">
-                        <button onClick={() => openSpendModal(stock)} className="p-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg transition shadow-lg shadow-blue-900/20" title="Spend Item"><FiShoppingCart /></button>
-                        <button onClick={() => handleDelete(sId)} className="p-2 bg-red-900/30 hover:bg-red-900/50 text-red-400 border border-red-900 rounded-lg transition" title="Delete Item"><FiTrash2 /></button>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </main>
-
-      {/* MODAL (Same as before) */}
-      {isSpendModalOpen && spendItem && (
-        <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
-          <div className="bg-gray-900 border border-gray-700 rounded-xl w-full max-w-lg p-6 shadow-2xl relative">
-            <button onClick={() => setIsSpendModalOpen(false)} className="absolute top-4 right-4 text-gray-400 hover:text-white"><FiX size={24}/></button>
-            <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
-              <span className="p-2 bg-blue-500/20 rounded-lg text-blue-400"><FiShoppingCart/></span>
-              Spend Item: <span className="text-blue-400">{spendItem.item_name}</span>
-            </h2>
-            <form onSubmit={confirmSpend} className="space-y-4">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2">
-                   <label className="text-xs text-gray-500 uppercase tracking-wide block mb-1">Quantity (Available: {spendItem.quantity})</label>
-                   <input type="number" required autoFocus value={spendForm.quantity} onChange={(e) => setSpendForm({...spendForm, quantity: e.target.value})} className="w-full bg-gray-800 border border-gray-600 rounded-lg p-3 text-white text-lg outline-none focus:border-blue-500 transition" placeholder="0" />
-                </div>
-                <div>
-                   <label className="text-xs text-gray-500 uppercase tracking-wide block mb-1 flex gap-1"><FiBriefcase/> Project</label>
-                   <input type="text" value={spendForm.used_for} onChange={(e) => setSpendForm({...spendForm, used_for: e.target.value})} className="w-full bg-gray-800 border border-gray-600 rounded-lg p-3 text-white outline-none focus:border-blue-500 transition" placeholder="Project Name" />
-                </div>
-                <div>
-                   <label className="text-xs text-gray-500 uppercase tracking-wide block mb-1 flex gap-1"><FiUser/> Employee</label>
-                   <input type="text" value={spendForm.recorded_by} onChange={(e) => setSpendForm({...spendForm, recorded_by: e.target.value})} className="w-full bg-gray-800 border border-gray-600 rounded-lg p-3 text-white outline-none focus:border-blue-500 transition" placeholder="Name" />
-                </div>
-                <div className="col-span-2">
-                   <label className="text-xs text-gray-500 uppercase tracking-wide block mb-1 flex gap-1"><FiMapPin/> Location</label>
-                   <input type="text" value={spendForm.location} onChange={(e) => setSpendForm({...spendForm, location: e.target.value})} className="w-full bg-gray-800 border border-gray-600 rounded-lg p-3 text-white outline-none focus:border-blue-500 transition" placeholder="Site Location" />
-                </div>
-                <div className="col-span-2">
-                   <label className="text-xs text-gray-500 uppercase tracking-wide block mb-1 flex gap-1"><FiFileText/> Remark</label>
-                   <textarea value={spendForm.remark} onChange={(e) => setSpendForm({...spendForm, remark: e.target.value})} className="w-full bg-gray-800 border border-gray-600 rounded-lg p-3 text-white outline-none focus:border-blue-500 transition h-20 resize-none" placeholder="Notes..." />
-                </div>
+      {/* MODAL */}
+      <AnimatePresence>
+        {isModalOpen && selectedStock && (
+          <div
+            className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center"
+            onClick={closeModal}
+          >
+            <motion.div
+              initial={{ scale: 0.95 }}
+              animate={{ scale: 1 }}
+              exit={{ scale: 0.95 }}
+              className="bg-gray-900 p-6 rounded-xl w-full max-w-md border border-gray-700"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex justify-between mb-4">
+                <h2 className="text-lg font-bold text-blue-400">
+                  🛒 Spend {selectedStock.item_name}
+                </h2>
+                <button onClick={closeModal}>
+                  <FiX />
+                </button>
               </div>
-              <button type="submit" className="w-full bg-gradient-to-r from-blue-600 to-blue-500 hover:from-blue-500 hover:to-blue-400 text-white font-bold py-3 rounded-lg mt-4 flex items-center justify-center gap-2 transition-all active:scale-95 shadow-lg">
-                <FiCheck /> Confirm Usage
-              </button>
-            </form>
+
+              <div className="space-y-4">
+
+                <select
+                  value={selectedProject}
+                  onChange={(e) => setSelectedProject(e.target.value)}
+                  className="w-full bg-gray-800 p-3 rounded-lg"
+                >
+                  <option value="">Select Project</option>
+                  {projects.map((p) => (
+                    <option key={p.pid} value={p.pid}>
+                      {p.pname}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  value={selectedEmployee}
+                  onChange={(e) =>
+                    setSelectedEmployee(e.target.value)
+                  }
+                  className="w-full bg-gray-800 p-3 rounded-lg"
+                >
+                  <option value="">Select Employee</option>
+                  {employees.map((e) => (
+                    <option key={e.id} value={e.id}>
+                      {e.name}
+                    </option>
+                  ))}
+                </select>
+
+                <input
+                  type="number"
+                  placeholder={`Quantity (Available: ${selectedStock.quantity})`}
+                  className="w-full bg-gray-800 p-3 rounded-lg"
+                  value={spendQty}
+                  onChange={(e) => setSpendQty(e.target.value)}
+                />
+
+                <input
+                  type="text"
+                  placeholder="Location"
+                  className="w-full bg-gray-800 p-3 rounded-lg"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                />
+
+                <textarea
+                  placeholder="Remarks"
+                  className="w-full bg-gray-800 p-3 rounded-lg"
+                  value={remark}
+                  onChange={(e) => setRemark(e.target.value)}
+                />
+
+                {errors.length > 0 && (
+                  <div className="text-red-400 text-sm">
+                    {errors.map((err, i) => (
+                      <div key={i}>
+                        <FiAlertTriangle className="inline mr-2" />
+                        {err}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <button
+                  onClick={handleSpendStock}
+                  disabled={isSubmitting}
+                  className="w-full bg-blue-600 hover:bg-blue-500 p-3 rounded-lg"
+                >
+                  {isSubmitting ? "Processing..." : "Confirm Spend"}
+                </button>
+
+              </div>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
+
     </div>
   );
 }
