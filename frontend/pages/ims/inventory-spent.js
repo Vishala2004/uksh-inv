@@ -449,17 +449,70 @@ export default function InventoryReport() {
     });
   }, [spentItems, selectedCategory, selectedSubcategory, searchQuery]);
 
+
+
+const handleExportCSV = () => {
+  if (filteredReport.length === 0) {
+    alert("No data to export");
+    return;
+  }
+
+  const headers = ["Item Name", "Category", "Subcategory", "Qty Spent", "Date"];
+
+  const rows = filteredReport.map(item => [
+    item.item_name,
+    item.category_name,
+    item.subcategory_name || "-",
+    item.quantity_used,
+    new Date(item.spent_at).toISOString().split("T")[0]
+  ]);
+
+  const csv =
+    [headers, ...rows]
+      .map(row => row.map(value => `"${value}"`).join(","))
+      .join("\n");
+
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "inventory_usage_report.csv";
+  link.click();
+};
+
+
+
   return (
     <div className="min-h-screen bg-black text-white p-6">
-      <header className="max-w-7xl mx-auto flex items-center justify-between mb-8">
-        <div className="flex items-center gap-4">
-          <BackButton route="/ims/home" />
-          <h1 className="text-2xl font-bold text-red-500">Inventory Usage Report</h1>
-        </div>
-        <button className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg transition">
-          <FiDownload /> Export CSV
-        </button>
-      </header>
+
+      
+     <header className="max-w-7xl mx-auto grid grid-cols-3 items-center mb-8">
+
+  {/* Left */}
+  <div>
+    <BackButton route="/ims/home" />
+  </div>
+
+  {/* Center */}
+  <div className="text-center">
+    <h1 className="text-2xl font-bold text-red-500">
+      Inventory Usage Report
+    </h1>
+  </div>
+
+  {/* Right */}
+  <div className="flex justify-end">
+    <button
+      onClick={handleExportCSV}
+      className="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 px-4 py-2 rounded-lg transition"
+    >
+      <FiDownload /> Export CSV
+    </button>
+  </div>
+
+</header>
+
 
       <main className="max-w-7xl mx-auto bg-gray-900 border border-gray-800 rounded-xl overflow-hidden shadow-2xl">
         <div className="p-4 border-b border-gray-800 flex flex-col md:flex-row justify-between items-center gap-4">
@@ -513,7 +566,7 @@ export default function InventoryReport() {
                     <td className="p-4 text-white">{item.item_name}</td>
                     <td className="p-4 text-gray-400">{item.category_name}</td>
                     <td className="p-4 text-gray-400">{item.subcategory_name || "-"}</td>
-                    <td className="p-4 text-center text-red-400 font-bold">-{item.quantity_spent}</td>
+                    <td className="p-4 text-center text-red-400 font-bold">-{item.quantity_used}</td>
                     <td className="p-4 text-right text-gray-500">{new Date(item.spent_at).toLocaleDateString()}</td>
                   </tr>
                ))}

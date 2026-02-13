@@ -743,10 +743,18 @@ export default function UpdateStock() {
 
   return (
     <div className="min-h-screen bg-black text-white p-6">
-      <header className="max-w-7xl mx-auto flex items-center mb-8 gap-4">
-        <BackButton route="/ims/home" />
-        <h1 className="text-2xl font-bold text-purple-500">Update / Manage Stock</h1>
-      </header>
+     <header className="max-w-7xl mx-auto relative flex items-center mb-8">
+  
+  {/* Back Button Left */}
+  <BackButton route="/ims/home" />
+
+  {/* Center Heading */}
+  <h1 className="absolute left-1/2 transform -translate-x-1/2 text-2xl font-bold text-purple-500">
+    Update / Manage Stock
+  </h1>
+
+</header>
+
 
       <main className="max-w-7xl mx-auto bg-gray-900 border border-gray-800 rounded-xl overflow-hidden shadow-2xl">
         {/* TOOLBAR */}
