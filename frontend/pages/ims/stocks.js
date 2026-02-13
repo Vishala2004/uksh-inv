@@ -966,9 +966,10 @@ export default function StockDetails() {
   const [subcategories, setSubcategories] = useState([]);
   const [filteredFormSubcats, setFilteredFormSubcats] = useState([]);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("all");
-  const [selectedSubcategory, setSelectedSubcategory] = useState("all");
+const [searchQuery, setSearchQuery] = useState("");
+const [selectedCategory, setSelectedCategory] = useState("all");
+const [selectedSubcategory, setSelectedSubcategory] = useState("all");
+
 
   const [loading, setLoading] = useState(true);
   const [errors, setErrors] = useState([]);
@@ -1074,10 +1075,26 @@ const [isUploading, setIsUploading] = useState(false);
   };
 
   const handleDeleteStock = async (stockId) => {
-    if (!confirm("Delete this item?")) return;
-    await fetch(`/api/delete-stock?id=${stockId}`, { method: "DELETE" });
-    fetchData();
-  };
+  if (!confirm("Delete this item?")) return;
+
+  try {
+    const res = await fetch(`/api/delete-stock?id=${stockId}`, {
+      method: "DELETE",
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      throw new Error(data.error);
+    }
+
+    fetchData(); // refresh after success
+
+  } catch (error) {
+    alert(error.message);
+  }
+};
+
 
 
 
@@ -1133,30 +1150,25 @@ const handleFileUpload = (event) => {
   }, [selectedCategory, categories, subcategories]);
 
   const filteredStocks = useMemo(() => {
-    return stocks.filter((stock) => {
+  return stocks.filter((stock) => {
 
-      const categoryMatch =
-        selectedCategory === "all" ||
-        stock.category_name === selectedCategory;
+    const categoryMatch =
+      selectedCategory === "all" ||
+      stock.category_name === selectedCategory;
 
-      const subcategoryMatch =
-        selectedSubcategory === "all" ||
-        stock.subcategory_name === selectedSubcategory;
+    const subcategoryMatch =
+      selectedSubcategory === "all" ||
+      stock.subcategory_name === selectedSubcategory;
 
-      const query = searchQuery.toLowerCase();
+    const searchMatch =
+      stock.item_name
+        .toLowerCase()
+        .includes(searchQuery.toLowerCase());
 
-      const searchMatch =
-        String(stock.item_name || "")
-          .toLowerCase()
-          .includes(query) ||
-        String(stock.subcategory_name || "")
-          .toLowerCase()
-          .includes(query);
+    return categoryMatch && subcategoryMatch && searchMatch;
 
-      return categoryMatch && subcategoryMatch && searchMatch;
-
-    });
-  }, [stocks, selectedCategory, selectedSubcategory, searchQuery]);
+  });
+}, [stocks, selectedCategory, selectedSubcategory, searchQuery]);
 
   // ================= UI =================
   return (
@@ -1283,6 +1295,62 @@ const handleFileUpload = (event) => {
             </form>
           )}
         </section>
+
+
+
+
+<div className="bg-gray-900 border border-gray-800 rounded-xl p-4 flex flex-wrap items-center gap-4 mb-6">
+
+  {/* Search */}
+  <input
+    type="text"
+    placeholder="Search..."
+    value={searchQuery}
+    onChange={(e) => setSearchQuery(e.target.value)}
+    className="bg-gray-800 p-2 rounded-lg"
+  />
+
+  {/* Category */}
+  <select
+    value={selectedCategory}
+    onChange={(e) => {
+      setSelectedCategory(e.target.value);
+      setSelectedSubcategory("all");
+    }}
+    className="bg-gray-800 p-2 rounded-lg"
+  >
+    <option value="all">All Categories</option>
+    {categories.map((cat) => (
+      <option key={cat.category_id} value={cat.category_name}>
+        {cat.category_name}
+      </option>
+    ))}
+  </select>
+
+  {/* Subcategory */}
+  {selectedCategory !== "all" && (
+    <select
+      value={selectedSubcategory}
+      onChange={(e) => setSelectedSubcategory(e.target.value)}
+      className="bg-gray-800 p-2 rounded-lg"
+    >
+      <option value="all">All Subcategories</option>
+
+      {stocks
+        .filter((s) => s.category_name === selectedCategory)
+        .map((s) => s.subcategory_name)
+        .filter((v, i, arr) => v && arr.indexOf(v) === i)
+        .map((sub) => (
+          <option key={sub} value={sub}>
+            {sub}
+          </option>
+        ))}
+    </select>
+  )}
+
+</div>
+
+
 
         {/* TABLE */}
         <section className="bg-gray-900 rounded-xl border border-gray-800 overflow-x-auto">
