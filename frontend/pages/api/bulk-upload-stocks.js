@@ -1,4 +1,3 @@
-
 import { connectToDB } from "../../lib/db";
 
 export default async function handler(req, res) {
@@ -16,36 +15,31 @@ export default async function handler(req, res) {
     let addedCount = 0;
     let updatedCount = 0;
 
-    console.log("--- BULK UPLOAD DEBUG START ---");
+    console.log("--- BULK UPLOAD TO STOCK TABLE STARTED ---");
     
-    // Iterate through each row from the CSV
     for (const rawRow of stocks) {
-      // 1. CLEAN KEYS: Remove extra spaces and invisible BOM characters
+      // 1. CLEAN KEYS
       const row = {};
       Object.keys(rawRow).forEach(key => {
-        const cleanKey = key.trim().replace(/^\uFEFF/, ''); // Remove BOM & whitespace
+        const cleanKey = key.trim().replace(/^\uFEFF/, '');
         row[cleanKey] = rawRow[key];
       });
 
-      console.log("Processing Row:", row); // Debug print
-
-      // 2. Normalize Data (Check multiple variations of headers)
+      // 2. Normalize Data
       const itemName = row['Item Name'] || row['item_name'] || row['Product Name'] || row['Item'];
       const categoryName = row['Category'] || row['category'] || row['Category Name'];
       const subcategoryName = row['Subcategory'] || row['subcategory'] || row['Sub Category']; 
       
-      // Parse numbers safely
       const qty = parseInt(row['Quantity'] || row['quantity'] || row['Qty'] || 0);
       const price = parseFloat(row['Price'] || row['Unit Price'] || row['price_pu'] || row['Rate'] || 0);
       const gst = parseFloat(row['GST'] || row['gst_percentage'] || row['GST %'] || 18); 
 
       // 3. Skip invalid rows
       if (!itemName || !categoryName) {
-        console.log("SKIPPING: Missing Name or Category. Found:", { itemName, categoryName });
         continue; 
       }
 
-      // 4. Resolve Category ID
+      // 4. Resolve Category ID (Corrected table name 'category' singular)
       const [catResult] = await db.execute(
         "SELECT category_id FROM category WHERE TRIM(LOWER(category_name)) = TRIM(LOWER(?)) LIMIT 1",
         [categoryName.trim()]
@@ -55,7 +49,8 @@ export default async function handler(req, res) {
       if (catResult.length > 0) {
         categoryId = catResult[0].category_id;
       } else {
-        console.log(`SKIPPING: Category '${categoryName}' does not exist in DB.`);
+        // Option: Auto-create category if missing? For now, we skip.
+        console.log(`SKIPPING: Category '${categoryName}' not found.`);
         continue; 
       }
 
@@ -71,33 +66,33 @@ export default async function handler(req, res) {
         }
       }
 
-      // 6. Calculate Total Price
-      const basicTotal = qty * price;
-      const finalTotal = basicTotal + (basicTotal * (gst / 100));
-
-      // 7. Check for existing stock in 'rates' table
+      // 6. Check Existing Stock in 'stock' table (NOT rates)
+      // We look for same Item Name + Category + Subcategory
       const [existing] = await db.execute(
-        `SELECT rate_id, quantity FROM rates 
+        `SELECT stock_id, quantity FROM stock 
          WHERE item_name = ? AND category_id = ? AND (subcategory_id = ? OR (? IS NULL AND subcategory_id IS NULL))
          LIMIT 1`,
         [itemName.trim(), categoryId, subcategoryId, subcategoryId]
       );
 
       if (existing.length > 0) {
-        // UPDATE Existing Item
-        const newQty = existing[0].quantity + qty;
+        // --- UPDATE LOGIC ---
+        const newQty = existing[0].quantity + qty; // Add new stock to old stock
+        
+        // FIX: We update 'stock' table. We do NOT save total_price (it's calculated on read).
         await db.execute(
-          "UPDATE rates SET quantity = ?, price_pu = ?, gst_percentage = ?, total_price = ? WHERE rate_id = ?",
-          [newQty, price, gst, finalTotal, existing[0].rate_id]
+          "UPDATE stock SET quantity = ?, price_pu = ?, gst_percentage = ? WHERE stock_id = ?",
+          [newQty, price, gst, existing[0].stock_id]
         );
         updatedCount++;
       } else {
-        // INSERT New Item
+        // --- INSERT LOGIC ---
+        // FIX: Insert into 'stock' table.
         await db.execute(
-          `INSERT INTO rates 
-          (item_name, category_id, subcategory_id, quantity, price_pu, gst_percentage, total_price) 
-          VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          [itemName.trim(), categoryId, subcategoryId, qty, price, gst, finalTotal]
+          `INSERT INTO stock 
+           (item_name, category_id, subcategory_id, quantity, price_pu, gst_percentage) 
+           VALUES (?, ?, ?, ?, ?, ?)`,
+          [itemName.trim(), categoryId, subcategoryId, qty, price, gst]
         );
         addedCount++;
       }
