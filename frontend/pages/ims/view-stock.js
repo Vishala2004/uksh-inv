@@ -139,20 +139,23 @@ useEffect(() => {
       return;
     }
 
+setIsSubmitting(true);
+
     try {
-      setIsSubmitting(true);
+      
 
       const res = await fetch("/api/spend", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          stock_id: selectedStock.stock_id,
-          quantity_spent: Number(spendQty),
-          used_for: Number(selectedProject),
-          recorded_by: Number(selectedEmployee),
-          location,
-          remark
-        })
+       body: JSON.stringify({
+  stock_id: selectedStock.stock_id,   // ✅ CORRECT
+  quantity_spent: Number(spendQty),
+  used_for: Number(selectedProject),
+  recorded_by: Number(selectedEmployee),
+  location,
+  remark
+})
+
       });
 
       const data = await res.json();
@@ -375,11 +378,17 @@ useEffect(() => {
                   </div>
                 )}
 
-                <button
-                  onClick={handleSpendStock}
-                  disabled={isSubmitting}
-                  className="w-full bg-blue-600 hover:bg-blue-500 p-3 rounded-lg"
-                >
+               <button
+  type="button"
+  onClick={handleSpendStock}
+  disabled={isSubmitting}
+  className={`w-full p-3 rounded-lg ${
+    isSubmitting
+      ? "bg-gray-600 cursor-not-allowed"
+      : "bg-blue-600 hover:bg-blue-500"
+  }`}
+>
+
                   {isSubmitting ? "Processing..." : "Confirm Spend"}
                 </button>
 
